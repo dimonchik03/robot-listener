@@ -15,21 +15,23 @@ sim:
 down:
 	docker compose down --remove-orphans
 
+# NB: `docker compose exec` bypasses the image ENTRYPOINT, so every exec goes
+# through /entrypoint.sh to get the ROS environment sourced.
 shell:
-	docker compose exec sim bash || docker compose run --rm sim bash
+	docker compose exec sim /entrypoint.sh bash || docker compose run --rm sim bash
 
 # Run inside a second terminal while `make sim` is up:
 slam:
-	docker compose exec sim ros2 launch medbot_bringup slam.launch.py
+	docker compose exec sim /entrypoint.sh ros2 launch medbot_bringup slam.launch.py
 
 nav:
-	docker compose exec sim ros2 launch medbot_bringup nav.launch.py
+	docker compose exec sim /entrypoint.sh ros2 launch medbot_bringup nav.launch.py
 
 teleop:
-	docker compose exec -it sim ros2 run teleop_twist_keyboard teleop_twist_keyboard
+	docker compose exec -it sim /entrypoint.sh ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
 map-save:
-	docker compose exec sim ros2 run nav2_map_server map_saver_cli -f /maps/apartment
+	docker compose exec sim /entrypoint.sh ros2 run nav2_map_server map_saver_cli -f /maps/apartment
 
 topics:
-	docker compose exec sim ros2 topic list
+	docker compose exec sim /entrypoint.sh ros2 topic list
