@@ -22,7 +22,7 @@ make sim       # запустити headless-симуляцію
 
 ```bash
 make slam      # SLAM (slam_toolbox, будує карту)
-make teleop    # керування з клавіатури
+make teleop    # керування стрілками (↑↓←→ або WASD, пробіл — стоп, q — вихід)
 make nav       # Nav2 (RPP-контролер)
 make map-save  # зберегти карту в ./maps/
 ```

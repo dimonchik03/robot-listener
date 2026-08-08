@@ -28,6 +28,9 @@ nav:
 	docker compose exec sim /entrypoint.sh ros2 launch medbot_bringup nav.launch.py
 
 teleop:
+	docker compose exec -it sim /entrypoint.sh ros2 run medbot_bringup arrow_teleop.py
+
+teleop-classic:
 	docker compose exec -it sim /entrypoint.sh ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
 map-save:
