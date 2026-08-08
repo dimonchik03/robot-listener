@@ -1,0 +1,206 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="medbot">
+
+  <!--
+    Tracked platform ~35x15x25 cm approximated as differential drive:
+    two drive wheels on the central axle + two frictionless caster spheres.
+    Real odometry source on hardware will be rf2o + IMU (no encoders);
+    in sim the DiffDrive plugin provides odom for the first milestone.
+    Lidar scan plane at ~0.22 m matches the YDLidar X3 mount height.
+  -->
+
+  <xacro:property name="body_len" value="0.35"/>
+  <xacro:property name="body_w"   value="0.13"/>
+  <xacro:property name="body_h"   value="0.10"/>
+  <xacro:property name="wheel_r"  value="0.045"/>
+  <xacro:property name="wheel_w"  value="0.03"/>
+  <xacro:property name="wheel_y"  value="0.08"/>
+  <xacro:property name="ground_clearance" value="0.03"/>
+
+  <material name="grey"><color rgba="0.35 0.35 0.35 1"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.15 1"/></material>
+  <material name="teal"><color rgba="0.1 0.5 0.45 1"/></material>
+
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${ground_clearance + body_h/2}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${body_len} ${body_w} ${body_h}"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <!-- medication compartment (visual only for now; lid actuation is a later milestone) -->
+    <visual>
+      <origin xyz="-0.06 0 ${body_h/2 + 0.035}" rpy="0 0 0"/>
+      <geometry><box size="0.16 0.11 0.07"/></geometry>
+      <material name="teal"/>
+    </visual>
+    <collision>
+      <geometry><box size="${body_len} ${body_w} ${body_h}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="2.5"/>
+      <inertia ixx="0.005604" ixy="0" ixz="0" iyy="0.027604" iyz="0" izz="0.029042"/>
+    </inertial>
+  </link>
+
+  <xacro:macro name="wheel" params="prefix y_sign">
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_wheel_link"/>
+      <origin xyz="0 ${y_sign * wheel_y} ${wheel_r - ground_clearance - body_h/2}" rpy="${-pi/2} 0 0"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+    <link name="${prefix}_wheel_link">
+      <visual>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+        <material name="dark"/>
+      </visual>
+      <collision>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.12"/>
+        <inertia ixx="0.00006975" ixy="0" ixz="0" iyy="0.00006975" iyz="0" izz="0.0001215"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+  <xacro:wheel prefix="left"  y_sign="1"/>
+  <xacro:wheel prefix="right" y_sign="-1"/>
+
+  <xacro:macro name="caster" params="prefix x_sign">
+    <joint name="${prefix}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${prefix}_caster_link"/>
+      <origin xyz="${x_sign * 0.14} 0 ${wheel_r - ground_clearance - body_h/2}" rpy="0 0 0"/>
+    </joint>
+    <link name="${prefix}_caster_link">
+      <visual>
+        <geometry><sphere radius="${wheel_r}"/></geometry>
+        <material name="dark"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${wheel_r}"/></geometry>
+        <surface>
+          <friction><ode><mu>0.01</mu><mu2>0.01</mu2></ode></friction>
+        </surface>
+      </collision>
+      <inertial>
+        <mass value="0.05"/>
+        <inertia ixx="0.0000405" ixy="0" ixz="0" iyy="0.0000405" iyz="0" izz="0.0000405"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+  <xacro:caster prefix="front" x_sign="1"/>
+  <xacro:caster prefix="rear"  x_sign="-1"/>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0.08 0 ${0.22 - ground_clearance - body_h/2}" rpy="0 0 0"/>
+  </joint>
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.035" length="0.04"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <inertial>
+      <mass value="0.15"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link">
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="0.000001" ixy="0" ixz="0" iyy="0.000001" iyz="0" izz="0.000001"/>
+    </inertial>
+  </link>
+
+  <!-- future mic array pose (XVF3800 above the compartment); used by the mock DoA node later -->
+  <joint name="mic_array_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="mic_array_frame"/>
+    <origin xyz="-0.06 0 ${body_h/2 + 0.08}" rpy="0 0 0"/>
+  </joint>
+  <link name="mic_array_frame">
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="0.000001" ixy="0" ixz="0" iyy="0.000001" iyz="0" izz="0.000001"/>
+    </inertial>
+  </link>
+
+  <!-- ===================== Gazebo (gz-sim Harmonic) ===================== -->
+
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${2 * wheel_y}</wheel_separation>
+      <wheel_radius>${wheel_r}</wheel_radius>
+      <topic>/model/medbot/cmd_vel</topic>
+      <odom_topic>/model/medbot/odometry</odom_topic>
+      <tf_topic>/model/medbot/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <max_linear_acceleration>1.0</max_linear_acceleration>
+      <max_angular_acceleration>2.0</max_angular_acceleration>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/model/medbot/joint_states</topic>
+    </plugin>
+  </gazebo>
+
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>/scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <!-- X3-like sparsity: ~375 samples/rev -->
+            <samples>375</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>8.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <!-- TODO: refit to real X3 scans (range-proportional noise + dark-surface dropout), see docs/design-details-raw.md -->
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.02</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <topic>/imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <update_rate>100</update_rate>
+      <always_on>true</always_on>
+    </sensor>
+  </gazebo>
+
+</robot>

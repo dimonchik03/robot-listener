@@ -1,0 +1,11 @@
+# colcon / ROS 2 build artifacts (created inside ros2_ws by the container)
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# saved simulation maps (regenerable)
+maps/
+
+__pycache__/
+*.pyc
+.DS_Store

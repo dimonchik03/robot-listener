@@ -1,0 +1,15 @@
+services:
+  sim:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: robot-listener-sim
+    volumes:
+      - ./ros2_ws:/ws
+      - ./maps:/maps
+    working_dir: /ws
+    ports:
+      - "8765:8765" # foxglove_bridge websocket
+    stdin_open: true
+    tty: true
+    command: ros2 launch medbot_sim sim.launch.py headless:=true
