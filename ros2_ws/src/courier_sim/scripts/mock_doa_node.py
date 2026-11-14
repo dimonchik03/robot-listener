@@ -45,8 +45,13 @@ from std_msgs.msg import Bool
 from courier_sim.doa_model import (DEFAULT_BIAS_DEG, DEFAULT_DROPOUT_P,
                                    DEFAULT_OUTLIER_P, DEFAULT_SIGMA_DEG,
                                    bearing_from_poses, corrupt, wrap_pi)
-from robot_msgs.msg import DoaFrame, Transcript
+from courier_sim.user_voice import utterance_audio
+from robot_msgs.msg import DoaFrame, SpeechSegment, Transcript
 from robot_msgs.srv import MockSay, SetDoaNoise
+
+# Audio mode: the VAD closes the segment shortly after the voice ends; the rest
+# of the transcript latency is the real cloud round trip in asr_node.
+VAD_HANGOVER_S = 0.3
 
 DOA_RATE_HZ = 15.0          # XVF3800 DoA poll rate
 MOCK_UTTERANCE_S = 1.2      # default /mock/say window
@@ -89,8 +94,15 @@ class MockDoa(Node):
         self.pending_text = None
         self.utterance_index = 0    # phrases since the last noise-profile change
         self.frame_index = 0        # frames emitted inside the current phrase
+        self.pending_audio = None   # (samples, rate) in audio mode
         self.mic_dx = MIC_FALLBACK_DX
         self.mic_yaw = MIC_FALLBACK_YAW
+        # speech_mode: 'text' hands the router the string (no recognition);
+        # 'audio' produces a waveform that has to go through asr_node/WhisperX.
+        self.declare_parameter('speech_mode', 'text')
+        self.declare_parameter('tts_model', '/ws/models/tts/uk_UA-ukrainian_tts-medium.onnx')
+        self.declare_parameter('user_speaker', 1)   # the robot itself speaks as 0
+        self.declare_parameter('user_voice_cache', '/ws/models/tts/user_cache')
 
         latched = QoSProfile(depth=1, reliability=QoSReliabilityPolicy.RELIABLE,
                              durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
@@ -100,6 +112,7 @@ class MockDoa(Node):
         # figure a subtraction inside one bag instead of a separate rig.
         self.truth_pub = self.create_publisher(DoaFrame, '/mock/doa_truth', 30)
         self.transcript_pub = self.create_publisher(Transcript, '/speech/transcript', 10)
+        self.segment_pub = self.create_publisher(SpeechSegment, '/speech/segment', 5)
 
         self.create_subscription(PoseStamped, '/gt/robot_pose',
                                  lambda m: setattr(self, 'robot', m), 1)
@@ -134,8 +147,23 @@ class MockDoa(Node):
         if self.window is not None:
             resp.ok = False
             return resp
-        t0 = self.now_s()
         duration = req.duration if req.duration > 0.0 else MOCK_UTTERANCE_S
+        self.pending_audio = None
+        if self.get_parameter('speech_mode').value == 'audio':
+            try:
+                samples, rate, source = utterance_audio(
+                    req.text, self.get_parameter('tts_model').value,
+                    int(self.get_parameter('user_speaker').value),
+                    self.get_parameter('user_voice_cache').value)
+            except Exception as exc:  # noqa: BLE001 - a broken voice must not kill the mock
+                self.get_logger().error('user voice unavailable: %s' % exc)
+                resp.ok = False
+                return resp
+            self.pending_audio = (samples, rate)
+            # The DoA window spans exactly the voiced audio.
+            duration = len(samples) / float(rate)
+            self.get_logger().info('audio utterance (%s) %.2f s' % (source, duration))
+        t0 = self.now_s()
         self.window = (t0, t0 + duration)
         self.pending_text = req.text
         self.utterance_index += 1
@@ -185,6 +213,20 @@ class MockDoa(Node):
         if self.window is None:
             return
         t0, t1 = self.window
+        if self.pending_audio is not None:
+            if now < t1 + VAD_HANGOVER_S:
+                return
+            samples, rate = self.pending_audio
+            seg = SpeechSegment()
+            seg.header.stamp = rclpy.time.Time(seconds=t0).to_msg()
+            seg.duration = float(t1 - t0)
+            seg.samples = samples
+            seg.sample_rate = int(rate)
+            self.segment_pub.publish(seg)
+            self.window = None
+            self.pending_text = None
+            self.pending_audio = None
+            return
         if now < t1 + MOCK_ASR_LATENCY_S:
             return
         msg = Transcript()

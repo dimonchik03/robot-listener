@@ -1,7 +1,7 @@
 .PHONY: image ws up sim down shell status slam nav teleop teleop-classic \
         map-save topics say place-person person-clear locations test smoke \
         gui gui-stop screenshot feedback tts-model monitor-smoke recovery-smoke \
-        trials replay analyze
+        trials replay analyze scenario-smoke eval-commands
 
 # The image must match the host CPU: Gazebo under x86 emulation on Apple
 # Silicon is unusably slow, and a workspace built for one architecture does not
@@ -155,6 +155,11 @@ monitor-smoke:
 	docker compose run --rm -e ROS_DOMAIN_ID=87 sim \
 	  python3 /ws/src/medbot_bringup/test/integration/task_runtime.py
 
+# Courier by voice: teach a place, leave it, get sent back (`make up` first).
+scenario-smoke:
+	docker compose exec -T sim /entrypoint.sh \
+	  python3 /ws/src/medbot_bringup/test/integration/voice_location_scenario.py
+
 # Requires a fresh simulated scene; creates and removes controlled obstacles.
 recovery-smoke:
 	docker compose exec -T sim /entrypoint.sh \
@@ -166,6 +171,14 @@ test:
 	   cd /ws && python3 -m pytest src/*/test -q'
 
 # --- baseline vs improved comparison (docs/baseline-comparison-plan.md) -------
+
+# A1: frozen grammar vs LLM on robot_eval/data/commands_uk.yaml. No stack needed.
+# The LLM arm needs OPENAI_API_KEY (.env); ARGS='--audio' adds Piper -> WhisperX
+# transcripts and WER and needs REPLICATE_API_TOKEN.
+eval-commands:
+	docker compose run --rm --entrypoint bash sim -lc \
+	  'source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; \
+	   python3 /ws/src/robot_eval/scripts/eval_commands.py $(ARGS)'
 
 # Paired "come here" episodes B0 / S* / oracle against the running stack
 # (`make up` first). Results: ros2_ws/logs/experiments/<run_id>/.

@@ -3,6 +3,13 @@
 
 Feedback is emitted as typed events. Playback, browser transport and speech
 policy belong to robot_feedback and never participate in motion permission.
+
+Two ways to obtain the target, one lifecycle:
+  /intent/come_here (ComeHereIntent)  acoustic grounding of the speaker
+  /intent/task (TaskRequest)          a named target: a taught location
+                                      (courier_memory), or an object class.
+Objects are resolved through location memory for now - the baseline's
+"objects only as taught points" - until the RGB-D grounder is connected.
 """
 
 import copy
@@ -26,8 +33,11 @@ from std_msgs.msg import Bool, String
 
 from robot_approach.task_monitor import TaskMonitor, TERMINAL
 from robot_msgs.msg import (ComeHereIntent, FastStop, GroundingStatus,
-                            TaskEvent, TaskGoal, TaskStatus)
-from robot_msgs.srv import MotionControl, TaskControl
+                            TaskEvent, TaskGoal, TaskRequest, TaskStatus)
+from robot_msgs.srv import GetLocation, MotionControl, TaskControl
+
+# Object class -> the Ukrainian name a taught point would carry (memory fallback).
+OBJECT_NAMES = {'table': 'стіл', 'chair': 'стілець', 'sofa': 'диван', 'armchair': 'крісло'}
 
 LATCHED = QoSProfile(depth=1, reliability=QoSReliabilityPolicy.RELIABLE,
                     durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
@@ -60,6 +70,9 @@ class ApproachManager(Node):
         self.client_group = ReentrantCallbackGroup()
         self.motion = self.create_client(MotionControl, '/motion/control',
                                          callback_group=self.client_group)
+        self.locations = self.create_client(GetLocation, '/locations/get',
+                                            callback_group=self.client_group)
+        self.target_label = ''
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.status_pub = self.create_publisher(TaskStatus, '/task/status', LATCHED)
         self.events_pub = self.create_publisher(TaskEvent, '/task/events', 30)
@@ -67,6 +80,7 @@ class ApproachManager(Node):
         self.intent_pub = self.create_publisher(ComeHereIntent, '/task/come_here', 10)
         self.heartbeat_pub = self.create_publisher(String, '/motion/heartbeat', 10)
         self.create_subscription(ComeHereIntent, '/intent/come_here', self.on_intent, 10)
+        self.create_subscription(TaskRequest, '/intent/task', self.on_intent, 10)
         self.create_subscription(GroundingStatus, '/come_here/status', self.on_status, 10)
         self.create_subscription(TaskGoal, '/come_here/task_goal', self.on_goal, 10)
         self.create_subscription(FastStop, '/fast_stop', self.on_stop, 10)
@@ -104,7 +118,7 @@ class ApproachManager(Node):
         status.attempt_id = m.attempt_id
         status.state = m.state
         status.reason = m.reason
-        status.target_label = 'мовець' if m.task_id else ''
+        status.target_label = self.target_label if m.task_id else ''
         status.has_goal = m.goal_pose is not None
         if status.has_goal:
             status.goal_pose = m.goal_pose
@@ -136,6 +150,10 @@ class ApproachManager(Node):
                     self.get_logger().info('%s %s: %s' % (msg.state, msg.kind, msg.reason))
                     self.publish_status()
                 elif kind == 'locate':
+                    if isinstance(effect['payload'], TaskRequest):
+                        self.locate_named(effect['payload'], effect['task_id'],
+                                          effect['attempt_id'])
+                        continue
                     msg = copy.deepcopy(effect['payload'])
                     msg.task_id = effect['task_id']
                     msg.attempt_id = effect['attempt_id']
@@ -151,10 +169,47 @@ class ApproachManager(Node):
                 elif kind == 'heartbeat':
                     self.heartbeat_pub.publish(String(data=effect['token']))
 
+    def locate_named(self, request, task_id, attempt_id):
+        """Named target -> pose from location memory, then the normal lifecycle."""
+        name = request.target
+        if request.kind == 'find_object':
+            name = OBJECT_NAMES.get(request.target, request.target)
+        if not self.locations.service_is_ready():
+            self.monitor.grounding_failed(task_id, attempt_id, 'location_memory_unavailable')
+            return
+        future = self.locations.call_async(GetLocation.Request(name=name))
+        future.add_done_callback(
+            lambda f, t=task_id, a=attempt_id, k=request.kind, n=name:
+            self.on_location(f, t, a, k, n))
+
+    def on_location(self, future, task_id, attempt_id, kind, name):
+        self.synchronize()
+        try:
+            result = future.result()
+        except Exception as exc:  # noqa: BLE001
+            result, detail = None, str(exc)
+        else:
+            detail = ''
+        if result is None or not result.found:
+            reason = 'unknown_location' if kind == 'go_to_location' else 'object_not_found'
+            self.monitor.grounding_failed(task_id, attempt_id, reason, detail or name)
+        elif result.stale:
+            self.monitor.grounding_failed(task_id, attempt_id, 'location_stale', name)
+        else:
+            pose = result.pose
+            pose.header.stamp = self.get_clock().now().to_msg()
+            self.monitor.target(task_id, attempt_id, pose, 'location')
+        self.flush()
+
     def on_intent(self, msg):
         self.synchronize()
         if self.pending_manual:
             return
+        if isinstance(msg, TaskRequest):
+            self.target_label = msg.target if msg.kind == 'go_to_location' else \
+                OBJECT_NAMES.get(msg.target, msg.target)
+        else:
+            self.target_label = 'мовець'
         if self.motion_mode == 'MANUAL' and not self.monitor.busy:
             self.monitor.prepare_manual_exit()
         else:

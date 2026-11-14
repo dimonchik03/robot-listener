@@ -14,6 +14,12 @@ Slot spans are extracted here but NOT resolved: the grammar hands a raw span to
 courier_memory, which owns normalization, stemming and fuzzy matching. The
 grammar knows nothing about Ukrainian morphology; the stemmer knows nothing
 about intents.
+
+FROZEN 2026-11-14 as baseline B0 of comparison A1
+(docs/baseline-comparison-plan.md): completed with rules for every intent of
+the task suite - stop synonyms, object search, approach to a named target -
+written from the canonical phrase set only, before any paraphrase test data.
+Changing a rule after that date invalidates the comparison.
 """
 
 import re
@@ -22,7 +28,7 @@ from courier_memory.uk_text import normalize, strip_address
 
 # (rule_id, pattern, intent, slot_group)
 RULES = (
-    ('stop', r'\b(стоп|стій)\b', 'stop', None),
+    ('stop', r'\b(стоп|стій|зупинись|зупинися|досить)\b', 'stop', None),
     ('cancel', r'^(скасуй|скасувати)(\s+завдання)?$', 'cancel', None),
     ('retry', r'^(спробуй|спробувати)\s+ще\s+раз$', 'retry', None),
     ('repeat', r'^повтори(\s+повідомлення)?$', 'repeat', None),
@@ -31,6 +37,11 @@ RULES = (
     ('greeting', r'\b(привіт|вітаю|добр(ий|ого)\s+(день|ранок|вечір))\b', 'greeting', None),
     ('drive_forward', r'\b(їдь|рухайся|рушай)\s+(уперед|вперед|прямо)\b', 'drive_forward', None),
     ('spin_in_place', r'\b(крут(ись|ися)|обертайся|поверн(ись|ися))\b', 'spin_in_place', None),
+    ('find_object', r'^(знайди|шукай|пошукай)\s+(?P<slot>.+)$', 'find_object', 'slot'),
+    # Before come_here: «Під'їдь до столу» names a target, only «під'їдь» alone
+    # (or «до мене») means the speaker.
+    ('approach_named', r'\bпід\'?їдь\s+(до|на|в|у)\s+(?!мене\b)(?P<slot>.+)$',
+     'go_to_location', 'slot'),
     ('come_here', r'\b(до\s+мене|сюди|підійди|під\'?їдь)\b', 'come_here', None),
     ('come_here_refine', r'^(я\s+)?(тут|отут)$', 'come_here', None),
     ('remember_update', r'\b(онови|перезапиши|заміни)\s+(?P<slot>.+)$', 'remember_location', 'slot'),

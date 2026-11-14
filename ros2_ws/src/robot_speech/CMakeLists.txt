@@ -6,7 +6,7 @@ find_package(ament_cmake_python REQUIRED)
 
 ament_python_install_package(${PROJECT_NAME})
 
-install(PROGRAMS scripts/intent_router.py
+install(PROGRAMS scripts/intent_router.py scripts/asr_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

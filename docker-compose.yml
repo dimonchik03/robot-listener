@@ -14,4 +14,13 @@ services:
       - "6080:6080" # noVNC: Gazebo GUI in the browser (make gui)
     stdin_open: true
     tty: true
-    command: ros2 launch medbot_bringup bringup_sim.launch.py headless:=true
+    # Cloud speech keys come from the shell or from ./.env (git-ignored, see
+    # .env.example). Unset keys are fine: text input and the grammar still work.
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-}
+      - REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN:-}
+      - REPLICATE_WHISPER_MODEL=${REPLICATE_WHISPER_MODEL:-}
+    command: >-
+      ros2 launch medbot_bringup bringup_sim.launch.py headless:=true
+      speech_mode:=${SPEECH_MODE:-text} intent_mode:=${INTENT_MODE:-auto}

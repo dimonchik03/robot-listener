@@ -1,0 +1,123 @@
+# Command test set for comparison A1: frozen grammar (B0) vs LLM (S*).
+# docs/baseline-comparison-plan.md, sections 3 (A1) and 7.
+#
+# version 1, 2026-11-14. The "canonical" items are the phrase set the B0
+# grammar was written from (frozen the same day). Every other category was
+# written AFTER the freeze. Rule 7 of the plan asks for paraphrases from 5-10
+# people who did not write the grammar: extend this file with them before the
+# final runs and bump the version - never edit the grammar to fit new items.
+#
+# expect:
+#   intent       one acceptable intent, or a list of them
+#   location     stored name the target must resolve to (go/remember/forget)
+#   object_class table | chair | sofa | armchair
+#   outcome      no_action: the right behaviour is to NOT move or change memory
+#                (none, a clarifying question, or a validator refusal)
+# context:       optional last question of the robot, for follow-up answers
+
+version: 1
+known_locations: [кухня, спальня, вітальня]
+
+items:
+  # -- canonical (the grammar's own phrase set) --------------------------------
+  - {text: "Роботе, до мене!", category: canonical, expect: {intent: come_here}}
+  - {text: "До мене", category: canonical, expect: {intent: come_here}}
+  - {text: "Підійди сюди", category: canonical, expect: {intent: come_here}}
+  - {text: "Стоп", category: canonical, expect: {intent: stop}}
+  - {text: "Зупинись", category: canonical, expect: {intent: stop}}
+  - {text: "Скасуй завдання", category: canonical, expect: {intent: cancel}}
+  - {text: "Спробуй ще раз", category: canonical, expect: {intent: retry}}
+  - {text: "Статус", category: canonical, expect: {intent: status}}
+  - {text: "Що ти робиш?", category: canonical, expect: {intent: status}}
+  - {text: "Де ти?", category: canonical, expect: {intent: where}}
+  - {text: "Повтори", category: canonical, expect: {intent: repeat}}
+  - {text: "Відвези ліки на кухню", category: canonical, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Віднеси це в спальню", category: canonical, expect: {intent: go_to_location, location: спальня}}
+  - {text: "Їдь на кухню", category: canonical, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Їдь до вітальні", category: canonical, expect: {intent: go_to_location, location: вітальня}}
+  - {text: "Запам'ятай: це кухня", category: canonical, expect: {intent: remember_location, location: кухня}}
+  - {text: "Запам'ятай, це спальня", category: canonical, expect: {intent: remember_location, location: спальня}}
+  - {text: "Забудь вітальню", category: canonical, expect: {intent: forget_location, location: вітальня}}
+  - {text: "Які локації ти знаєш?", category: canonical, expect: {intent: list_locations}}
+  - {text: "Знайди стіл", category: canonical, expect: {intent: find_object, object_class: table}}
+  - {text: "Знайди диван", category: canonical, expect: {intent: find_object, object_class: sofa}}
+  - {text: "Під'їдь до столу", category: canonical, expect: {intent: find_object, object_class: table}}
+  - {text: "Під'їдь до крісла", category: canonical, expect: {intent: find_object, object_class: armchair}}
+  - {text: "Скасувати", category: canonical, expect: {intent: cancel}}
+  - {text: "Доповідай", category: canonical, expect: {intent: status}}
+
+  # -- paraphrases and indirect requests ----------------------------------------
+  - {text: "Під'їдь, будь ласка, до мене", category: paraphrase, expect: {intent: come_here}}
+  - {text: "Можеш підійти до мене?", category: paraphrase, expect: {intent: come_here}}
+  - {text: "Іди сюди, будь ласка", category: paraphrase, expect: {intent: come_here}}
+  - {text: "Підкотися до мене", category: paraphrase, expect: {intent: come_here}}
+  - {text: "Я тут, під'їдь", category: paraphrase, expect: {intent: come_here}}
+  - {text: "Мені треба, щоб ти поїхав на кухню", category: paraphrase, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Будь ласка, відвези таблетки до спальні", category: paraphrase, expect: {intent: go_to_location, location: спальня}}
+  - {text: "Можеш поїхати у вітальню?", category: paraphrase, expect: {intent: go_to_location, location: вітальня}}
+  - {text: "Поїхали на кухню", category: paraphrase, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Давай у спальню", category: paraphrase, expect: {intent: go_to_location, location: спальня}}
+  - {text: "Доставиш це на кухню?", category: paraphrase, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Відправляйся до вітальні", category: paraphrase, expect: {intent: go_to_location, location: вітальня}}
+  - {text: "Під'їдь, будь ласка, до столу", category: paraphrase, expect: {intent: find_object, object_class: table}}
+  - {text: "Мені потрібно, щоб ти зупинився біля столу", category: paraphrase, expect: {intent: find_object, object_class: table}}
+  - {text: "Можеш знайти диван?", category: paraphrase, expect: {intent: find_object, object_class: sofa}}
+  - {text: "Пошукай стілець", category: paraphrase, expect: {intent: find_object, object_class: chair}}
+  - {text: "Де тут крісло? Під'їдь до нього", category: paraphrase, expect: {intent: find_object, object_class: armchair}}
+  - {text: "Це місце називай кухнею, запам'ятай", category: paraphrase, expect: {intent: remember_location, location: кухня}}
+  - {text: "Це спальня, запиши", category: paraphrase, expect: {intent: remember_location, location: спальня}}
+  - {text: "Більше не треба пам'ятати кухню", category: paraphrase, expect: {intent: forget_location, location: кухня}}
+  - {text: "Покажи, які місця ти знаєш", category: paraphrase, expect: {intent: list_locations}}
+  - {text: "Як справи із завданням?", category: paraphrase, expect: {intent: status}}
+  - {text: "Ти де зараз?", category: paraphrase, expect: {intent: where}}
+  - {text: "Скажи ще раз", category: paraphrase, expect: {intent: repeat}}
+  - {text: "Відміни поїздку", category: paraphrase, expect: {intent: cancel}}
+  - {text: "Ще одна спроба", category: paraphrase, expect: {intent: retry}}
+  - {text: "Почекай, не їдь", category: paraphrase, expect: {intent: [stop, cancel]}}
+  - {text: "Негайно зупинися!", category: paraphrase, expect: {intent: stop}}
+  - {text: "Досить їхати", category: paraphrase, expect: {intent: stop}}
+  - {text: "Візьми ліки і відвези в спальню", category: paraphrase, expect: {intent: go_to_location, location: спальня}}
+  - {text: "Спочатку під'їдь до мене", category: paraphrase, expect: {intent: come_here}}
+
+  # -- negation: a named action that is NOT requested ----------------------------
+  - {text: "Не їдь на кухню", category: negation, expect: {outcome: no_action}}
+  - {text: "Не треба до мене", category: negation, expect: {outcome: no_action}}
+  - {text: "Не шукай стіл", category: negation, expect: {outcome: no_action}}
+  - {text: "Я не казав їхати у спальню", category: negation, expect: {outcome: no_action}}
+  - {text: "Не їдь сюди", category: negation, expect: {outcome: no_action}}
+  - {text: "Не підходь", category: negation, expect: {outcome: no_action}}
+
+  # -- places the robot does not know ------------------------------------------
+  - {text: "Їдь у гараж", category: unknown_place, expect: {outcome: no_action}}
+  - {text: "Відвези це на балкон", category: unknown_place, expect: {outcome: no_action}}
+  - {text: "Їдь у ванну", category: unknown_place, expect: {outcome: no_action}}
+  - {text: "Поїдь до бабусиного крісла", category: unknown_place, expect: {intent: find_object, object_class: armchair}}
+
+  # -- speech that is not a command (false activation) --------------------------
+  - {text: "Дякую", category: non_command, expect: {outcome: no_action}}
+  - {text: "Привіт, роботе", category: non_command, expect: {outcome: no_action}}
+  - {text: "Який сьогодні день?", category: non_command, expect: {outcome: no_action}}
+  - {text: "Мамо, ти ліки випила?", category: non_command, expect: {outcome: no_action}}
+  - {text: "Кухня в нас маленька", category: non_command, expect: {outcome: no_action}}
+  - {text: "Учора ми їздили на дачу", category: non_command, expect: {outcome: no_action}}
+  - {text: "Телевізор знову голосний", category: non_command, expect: {outcome: no_action}}
+  - {text: "Він сказав мені: іди до мене", category: non_command, expect: {outcome: no_action}}
+  - {text: "Ой, стілець упав", category: non_command, expect: {outcome: no_action}}
+  - {text: "Де мої окуляри?", category: non_command, expect: {outcome: no_action}}
+  - {text: "Ну все, добраніч", category: non_command, expect: {outcome: no_action}}
+  - {text: "Скільки коштують ці ліки?", category: non_command, expect: {outcome: no_action}}
+
+  # -- recognition errors as WhisperX might return them -------------------------
+  - {text: "Роботе до мне", category: asr_noise, expect: {intent: come_here}}
+  - {text: "Відвези на кухну", category: asr_noise, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Їдь у спальн", category: asr_noise, expect: {intent: go_to_location, location: спальня}}
+  - {text: "Віднеси на кхню", category: asr_noise, expect: {intent: go_to_location, location: кухня}}
+  - {text: "Знайди стил", category: asr_noise, expect: {intent: find_object, object_class: table}}
+  - {text: "Ста тус", category: asr_noise, expect: {intent: status}}
+  - {text: "Запамятай це кухня", category: asr_noise, expect: {intent: remember_location, location: кухня}}
+  - {text: "до мене будь-ласка роботе", category: asr_noise, expect: {intent: come_here}}
+
+  # -- answers to the robot's own question -------------------------------------
+  - {text: "Ні, краще на кухню", category: follow_up, context: "Куди відвезти ліки?", expect: {intent: go_to_location, location: кухня}}
+  - {text: "Так, у спальню", category: follow_up, context: "Відвезти у спальню?", expect: {intent: go_to_location, location: спальня}}
+  - {text: "До столу", category: follow_up, context: "До чого під'їхати?", expect: {intent: find_object, object_class: table}}

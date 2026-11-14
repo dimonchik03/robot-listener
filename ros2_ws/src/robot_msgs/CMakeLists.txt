@@ -25,6 +25,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   msg/TaskStatus.msg
   msg/TaskEvent.msg
   msg/TaskGoal.msg
+  msg/TaskRequest.msg
   srv/TaskControl.srv
   srv/MotionControl.srv
   srv/ForgetLocation.srv

@@ -12,8 +12,11 @@ install(PROGRAMS
   scripts/come_here_trials.py
   scripts/replay_ladder.py
   scripts/analyze_trials.py
+  scripts/eval_commands.py
   DESTINATION lib/${PROJECT_NAME}
 )
+
+install(DIRECTORY data DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)

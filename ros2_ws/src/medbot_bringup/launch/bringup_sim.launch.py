@@ -69,6 +69,15 @@ def generate_launch_description():
     intent_router = Node(
         package='robot_speech',
         executable='intent_router.py',
+        parameters=[SIM_TIME, {'intent_mode': LaunchConfiguration('intent_mode')}],
+        output='screen',
+    )
+
+    # Speech segments -> WhisperX (Replicate). Idle unless audio arrives, i.e.
+    # unless the mock speaks in audio mode or a real microphone is attached.
+    asr = Node(
+        package='robot_speech',
+        executable='asr_node.py',
         parameters=[SIM_TIME],
         output='screen',
     )
@@ -104,7 +113,7 @@ def generate_launch_description():
     mock_doa = Node(
         package='courier_sim',
         executable='mock_doa_node.py',
-        parameters=[SIM_TIME],
+        parameters=[SIM_TIME, {'speech_mode': LaunchConfiguration('speech_mode')}],
         output='screen',
     )
 
@@ -112,11 +121,17 @@ def generate_launch_description():
         DeclareLaunchArgument('headless', default_value='true'),
         DeclareLaunchArgument('scan_model', default_value='x3',
                               description="'x3' or 'ideal' (fidelity A/B control arm)"),
+        DeclareLaunchArgument('speech_mode', default_value='text',
+                              description="'text' (mock transcript) or 'audio' (Piper voice "
+                                          "-> WhisperX; needs REPLICATE_API_TOKEN)"),
+        DeclareLaunchArgument('intent_mode', default_value='auto',
+                              description="'grammar' (B0), 'llm' (S*), 'llm_raw', or 'auto' "
+                                          "(llm when OPENAI_API_KEY is set)"),
         platform,
         motion_gate,
         TimerAction(period=SLAM_DELAY_S, actions=[slam]),
         TimerAction(period=STACK_DELAY_S,
-                    actions=[location_memory, intent_router, doa_estimator,
+                    actions=[location_memory, intent_router, asr, doa_estimator,
                              grounder, approach, mock_doa, feedback]),
         TimerAction(period=NAV_DELAY_S, actions=[nav]),
     ])
