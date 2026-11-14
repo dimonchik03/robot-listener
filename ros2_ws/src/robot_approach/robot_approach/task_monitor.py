@@ -15,6 +15,8 @@ ODOM_FRESHNESS = 0.5
 STOP_HOLD = 0.3
 MAX_UTTERANCES = 3
 MAX_STAGED_HOPS = 2
+# Object search (object_search.ObjectSearch plans the legs; this is a backstop).
+MAX_SEARCH_LEGS = 20
 TERMINAL = {'IDLE', 'ARRIVED', 'CANCELED', 'FAILED'}
 ACTIVE = {'LOCATING', 'NAVIGATING', 'RECOVERING'}
 
@@ -40,6 +42,8 @@ class TaskMonitor:
         self.user_wait_elapsed = 0.0
         self.utterances = 0
         self.staged_hops = 0
+        self.search_legs = 0
+        self.payload = None
         self.awaiting_phrase = False
         self.wait_deadline = None
         self.nav_serial = 0
@@ -142,6 +146,7 @@ class TaskMonitor:
             self.staged_hops = 0
         elif self.state not in {'LOCATING', 'WAITING_USER'}:
             return False
+        self.search_legs = 0
         if not self.awaiting_phrase:
             self.attempt_id += 1
         self.awaiting_phrase = False
@@ -156,6 +161,7 @@ class TaskMonitor:
         self.distance_remaining = float('nan')
         self.effect('gate_stop')
         self.emit('accepted', 'locating_target')
+        self.payload = payload
         self.effect('locate', payload=payload, task_id=self.task_id,
                     attempt_id=self.attempt_id)
         return True
@@ -169,6 +175,11 @@ class TaskMonitor:
                 self.stop('staged_budget', 'WAITING_USER')
                 return False
             self.staged_hops += 1
+        elif mode == 'search':
+            if self.search_legs >= MAX_SEARCH_LEGS:
+                self.stop('object_not_found', 'WAITING_USER', 'search_budget')
+                return False
+            self.search_legs += 1
         self.goal_pose = pose
         self.nav_mode = mode
         self.nav_serial += 1
@@ -180,6 +191,14 @@ class TaskMonitor:
         self.progress_warned = False
         self.recoveries = 0
         self.effect('send_goal', serial=self.nav_serial, pose=pose)
+        return True
+
+    def relocate(self, reason, detail=''):
+        """Interrupt a search leg: the object is in memory now, go for it."""
+        if (self.nav_mode != 'search' or self.state not in {'NAVIGATING', 'RECOVERING'}
+                or self.nav_phase is None):
+            return False
+        self.stop(reason, 'LOCATING', detail)
         return True
 
     def grounding_failed(self, task_id, attempt_id, reason, detail=''):
@@ -220,8 +239,11 @@ class TaskMonitor:
             return
         self.motion_armed = True
         self.state = 'NAVIGATING'
-        self.emit('navigating', 'staged_approach' if self.nav_mode == 'staged'
-                  else 'goal_accepted')
+        if self.nav_mode == 'search':
+            reason = 'search_started' if self.search_legs == 1 else 'search_leg'
+        else:
+            reason = 'staged_approach' if self.nav_mode == 'staged' else 'goal_accepted'
+        self.emit('navigating', reason)
 
     def gate_state(self, mode):
         if self.motion_armed and mode != 'AUTO':
@@ -253,7 +275,12 @@ class TaskMonitor:
         self.motion_armed = False
         if self.state in {'STOPPING', 'FAULTED'}:
             return
-        if succeeded and self.nav_mode == 'staged':
+        if self.nav_mode == 'search':
+            # A search leg ends in another look at the object memory, never in
+            # "arrived": the viewpoint is not the target.
+            self.stop('search_leg_done' if succeeded else 'search_leg_failed',
+                      'LOCATING', '' if succeeded else detail)
+        elif succeeded and self.nav_mode == 'staged':
             self.stop('staged_listen', 'WAITING_USER')
         elif succeeded:
             self.stop('arrived', 'ARRIVED')
@@ -378,6 +405,14 @@ class TaskMonitor:
                 faulted = self.state == 'FAULTED'
                 self.state = 'FAILED' if faulted else self.stop_destination
                 reason = 'stop_confirmed_after_fault' if faulted else self.stop_reason
+                if self.state == 'LOCATING':
+                    # Between search legs: confirmed stop, then the next look.
+                    self.goal_pose = None
+                    self.distance_remaining = float('nan')
+                    self.emit('searching', reason, self.stop_detail)
+                    self.effect('locate', payload=self.payload, task_id=self.task_id,
+                                attempt_id=self.attempt_id)
+                    return
                 if self.state == 'WAITING_USER':
                     self.wait_deadline = wall + self.user_wait_timeout
                     kind = 'clarify' if reason == 'staged_listen' else 'waiting'

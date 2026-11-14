@@ -22,7 +22,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 # Staging delays (seconds). Generous on purpose: headless Gazebo renders the
@@ -99,7 +99,24 @@ def generate_launch_description():
     approach = Node(
         package='robot_approach',
         executable='approach_manager.py',
-        parameters=[SIM_TIME],
+        parameters=[SIM_TIME, {'object_mode': LaunchConfiguration('object_mode')}],
+        output='screen',
+    )
+    # RGB-D object perception (YOLOX + depth). Answers /objects/query for the
+    # manager in every object_mode except 'memory'; idles at 0.2 Hz when no
+    # task is active to leave the CPU to Gazebo. Runs niced: perception may lag,
+    # the control loop may not - starved of CPU for 0.5 s, the manager's
+    # heartbeat lapsed and the motion gate stopped the robot mid-route
+    # (2 of 8 pilot episodes, 2026-11-14).
+    perception = Node(
+        package='robot_vision',
+        executable='object_perception_node.py',
+        prefix='nice -n 10',
+        parameters=[SIM_TIME, {
+            'object_mode': PythonExpression([
+                "'rgbd' if '", LaunchConfiguration('object_mode'),
+                "' == 'memory' else '", LaunchConfiguration('object_mode'), "'"]),
+        }],
         output='screen',
     )
     motion_gate = Node(
@@ -127,11 +144,14 @@ def generate_launch_description():
         DeclareLaunchArgument('intent_mode', default_value='auto',
                               description="'grammar' (B0), 'llm' (S*), 'llm_raw', or 'auto' "
                                           "(llm when OPENAI_API_KEY is set)"),
+        DeclareLaunchArgument('object_mode', default_value='rgbd',
+                              description="'memory' (B0: taught points only), 'rgbd' (S*), "
+                                          "'rgb_lidar' (A3 V1) or 'oracle' (ground truth)"),
         platform,
         motion_gate,
         TimerAction(period=SLAM_DELAY_S, actions=[slam]),
         TimerAction(period=STACK_DELAY_S,
                     actions=[location_memory, intent_router, asr, doa_estimator,
-                             grounder, approach, mock_doa, feedback]),
+                             grounder, approach, perception, mock_doa, feedback]),
         TimerAction(period=NAV_DELAY_S, actions=[nav]),
     ])

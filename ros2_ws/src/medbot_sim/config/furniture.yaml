@@ -1,0 +1,67 @@
+# Movable furniture of the apartment world.
+#
+# Single source of truth for:
+#   - spawning and moving the models (person_spawner_node, /sim/place_object);
+#   - ground truth (gt_pose_node -> /gt/<instance>_pose) and the evaluation;
+#   - the SLAM scan mask (scan_static_node): furniture is semi-static, so it is
+#     kept out of /map just like people. Otherwise moving a table between trials
+#     would leave a ghost table in the map that changes every later trial;
+#   - the object-search oracle (robot_vision, object_mode=oracle).
+#
+# Models come from Gazebo Fuel (OpenRobotics, CC BY 4.0). `make vision-assets`
+# downloads the pinned archives, checks sha256 and unpacks them into
+# ros2_ws/models/fuel/<asset>, which the launch adds to GZ_SIM_RESOURCE_PATH.
+#
+# Footprints are axis-aligned boxes in the MODEL frame [xmin, ymin, xmax, ymax],
+# measured from the meshes (2026-11-14); +x is the side one sits on, or the long
+# side of the table. height is the top of the mesh.
+
+assets:
+  DiningTable:
+    url: https://fuel.gazebosim.org/1.0/OpenRobotics/models/Dining%20Table/1/Dining%20Table.zip
+    sha256: b7628c4d82d9d6c8ae00ac13dc1238946923d407b7bf0d610075c385460ab49d
+  DiningChair:
+    url: https://fuel.gazebosim.org/1.0/OpenRobotics/models/Dining%20Chair/1/Dining%20Chair.zip
+    sha256: 1e026f9cd21dc31929e63396a824de9ed299660ca6b5941cba28838570104959
+  Armchair:
+    url: https://fuel.gazebosim.org/1.0/OpenRobotics/models/Armchair/2/Armchair.zip
+    sha256: a5f0dd93b49d4adc9870b424de03c76e51e63bc902667eb676acf60ca6c4a5bf
+  Sofa:
+    url: https://fuel.gazebosim.org/1.0/OpenRobotics/models/Sofa/3/Sofa.zip
+    sha256: 6d19d1f109427626d88667de047ca80a2c175b3f8f12dc2d0e75ddb3b88a0db1
+
+types:
+  table:
+    template: table.sdf
+    asset: DiningTable
+    category: table            # robot_speech.intents OBJECT_CLASSES key
+    footprint: [-0.705, -0.400, 0.705, 0.400]
+    height: 0.74
+  chair:
+    template: chair.sdf
+    asset: DiningChair
+    category: chair
+    footprint: [-0.301, -0.217, 0.239, 0.214]
+    height: 0.956
+  armchair:
+    template: armchair.sdf
+    asset: Armchair
+    category: armchair
+    footprint: [-0.378, -0.351, 0.325, 0.351]
+    height: 0.67
+  sofa:
+    template: sofa.sdf
+    asset: Sofa
+    category: sofa
+    footprint: [-0.501, -0.900, 0.543, 0.900]
+    height: 0.943
+
+# Default layout, Gazebo world frame (gt_world): [x, y, yaw]. Checked against
+# the walls of apartment.sdf: every instance keeps >= 0.05 m from a wall, and
+# the kitchen keeps a 0.7 m passage west of the table.
+instances:
+  table_1:    {type: table,    pose: [2.35, 1.40, 1.5708]}    # kitchen, long side N-S
+  chair_1:    {type: chair,    pose: [1.62, 1.75, 0.0]}       # kitchen, at the table
+  chair_2:    {type: chair,    pose: [-2.55, -0.30, 0.0]}     # living room, same model
+  armchair_1: {type: armchair, pose: [-2.20, -1.75, 0.6]}     # living room corner
+  sofa_1:     {type: sofa,     pose: [-1.95, 1.88, -1.5708]}  # bedroom, back to the wall

@@ -84,8 +84,20 @@ def from_grammar(result):
         out['location'] = slot
     elif intent == 'find_object':
         out['object_class'] = object_class_of(slot)
-        out['qualifier'] = slot
+        out['qualifier'] = qualifier_of(slot)
     return out
+
+
+def qualifier_of(phrase):
+    """The words of an object phrase other than the object itself.
+
+    «стілець на кухні» -> «на кухні»; «стіл» -> None. The grammar captures the
+    whole slot; the manager needs only the part that narrows the choice.
+    """
+    if not phrase:
+        return None
+    rest = [w for w in normalize(phrase).split() if OBJECT_STEMS.get(stem_key(w)) is None]
+    return ' '.join(rest) or None
 
 
 def validate(intent, known_locations):

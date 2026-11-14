@@ -1,7 +1,8 @@
 .PHONY: image ws up sim down shell status slam nav teleop teleop-classic \
         map-save topics say place-person person-clear locations test smoke \
         gui gui-stop screenshot feedback tts-model monitor-smoke recovery-smoke \
-        trials replay analyze scenario-smoke eval-commands
+        trials replay analyze scenario-smoke eval-commands vision-assets \
+        object-trials
 
 # The image must match the host CPU: Gazebo under x86 emulation on Apple
 # Silicon is unusably slow, and a workspace built for one architecture does not
@@ -150,6 +151,12 @@ feedback:
 tts-model:
 	docker compose run --rm sim ros2 run robot_feedback prepare_voice.py --warm-cache
 
+# One-time: YOLOX detector weights (GitHub release) and the Gazebo Fuel furniture
+# (ros2_ws/models/{detector,fuel}), each checked against a pinned sha256. Runs
+# from the source tree, so it does not need `make ws` first.
+vision-assets:
+	docker compose run --rm sim python3 /ws/src/robot_vision/scripts/prepare_vision_assets.py
+
 # Isolated domain: real task manager/gate with a deterministic Nav2 test double.
 monitor-smoke:
 	docker compose run --rm -e ROS_DOMAIN_ID=87 sim \
@@ -186,6 +193,12 @@ eval-commands:
 #   make trials ARGS='--capture-only --sigmas 5,10,20 --repeats 5'
 trials:
 	docker compose exec -T sim /entrypoint.sh ros2 run robot_eval come_here_trials.py $(ARGS)
+
+# T3 / A3: "find the object" with V0 memory, V1 RGB+lidar, V2 RGB-D and the
+# oracle on fixed scenes (robot_eval/objects.py). Teaches the places once per
+# run; `make analyze RUN=<run_id>` writes the tables.
+object-trials:
+	docker compose exec -T sim /entrypoint.sh ros2 run robot_eval object_trials.py $(ARGS)
 
 # Offline ladder A2.0-A2.3 on the recorded inputs of a run; plain host python.
 #   make replay RUN=<run_id>

@@ -17,9 +17,13 @@ controller_server:
       movement_time_allowance: 15.0
     goal_checker:
       plugin: "nav2_controller::StoppedGoalChecker"
-      # Inner controller tolerance leaves a 3 cm / 0.03 rad margin for the
-      # manager's independent 0.25 m / 0.25 rad check after verified stopping.
-      xy_goal_tolerance: 0.22
+      # Inner controller tolerance, inside the manager's independent 0.25 m /
+      # 0.25 rad check after verified stopping. 0.12 m, not 0.22: the robot
+      # stops as soon as it enters the circle, i.e. ~tolerance SHORT of the
+      # goal on the approach side. With 0.22 every object approach (goal 0.35 m
+      # from the edge) ended at ~0.57 m, at the edge of the T3 success zone
+      # (0.6 m) - pilot 2026-11-14.
+      xy_goal_tolerance: 0.12
       yaw_goal_tolerance: 0.22
       stateful: true
     # Regulated Pure Pursuit per feasibility review (MPPI is CPU-prohibitive on Pi 5)
@@ -31,7 +35,9 @@ controller_server:
       max_lookahead_dist: 0.7
       use_velocity_scaled_lookahead_dist: true
       lookahead_time: 1.5
-      transform_tolerance: 0.2
+      # 0.2 s failed a goal with TF_ERROR (FollowPath 102) once the detector
+      # loaded the CPU (pilot 2026-11-14); 0.5 s is within Nav2's usual range.
+      transform_tolerance: 0.5
       min_approach_linear_velocity: 0.06
       approach_velocity_scaling_dist: 0.5
       use_collision_detection: true

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'robot_speech'))
 sys.path.insert(0, str(ROOT / 'courier_memory'))
 from robot_speech.grammar import parse
-from robot_speech.intents import from_grammar, object_class_of, validate
+from robot_speech.intents import from_grammar, object_class_of, qualifier_of, validate
 from robot_speech.llm_interpreter import SCHEMA, LlmInterpreter
 from robot_speech.stt import ReplicateWhisperX, segments_text, wav_bytes
 
@@ -158,3 +158,12 @@ def test_replicate_flow_polls_until_done_and_caches(tmp_path):
 def test_replicate_without_token_is_a_reported_error():
     text, meta = ReplicateWhisperX(token='').transcribe(b'RIFF')
     assert text == '' and 'REPLICATE_API_TOKEN' in meta['error']
+
+
+def test_grammar_qualifier_drops_the_object_word():
+    assert qualifier_of('стілець на кухні') == 'на кухні'
+    assert qualifier_of('стільця на кухні') == 'на кухні'
+    assert qualifier_of('стіл') is None
+    out = from_grammar(parse('Знайди стілець у вітальні'))
+    assert out['intent'] == 'find_object' and out['object_class'] == 'chair'
+    assert out['qualifier'] == 'у вітальні'

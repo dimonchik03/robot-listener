@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!-- Sofa: Fuel "Sofa" (OpenRobotics, CC BY 4.0), unscaled; made static and given
+     a box collision instead of the dynamic mesh collision of the original.
+     Spawned by person_spawner_node from medbot_sim/config/furniture.yaml; the
+     meshes come from the Fuel archive fetched by `make vision-assets` into
+     ros2_ws/models/fuel (GZ_SIM_RESOURCE_PATH). The link is turned so that the
+     seat / long side faces +x: an instance yaw is where the object "looks". -->
+<sdf version="1.9">
+  <model name="__INSTANCE__">
+    <static>true</static>
+    <plugin filename="gz-sim-pose-publisher-system"
+            name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>false</publish_link_pose>
+      <publish_collision_pose>false</publish_collision_pose>
+      <publish_visual_pose>false</publish_visual_pose>
+      <publish_model_pose>true</publish_model_pose>
+      <use_pose_vector_msg>true</use_pose_vector_msg>
+      <!-- Static model: without static_publisher nothing is ever published. -->
+      <static_publisher>true</static_publisher>
+      <static_update_frequency>5</static_update_frequency>
+      <update_frequency>5</update_frequency>
+    </plugin>
+    <link name="link">
+      <pose>0 0 0 0 0 1.5707963</pose>
+      <visual name="visual">
+        <!-- The OBJ material (Sofa.mtl) carries its diffuse texture itself. -->
+        <geometry><mesh><uri>model://Sofa/meshes/Sofa.obj</uri></mesh></geometry>
+      </visual>
+      <collision name="body"><pose>0 -0.021 0.47 0 0 0</pose><geometry><box><size>1.80 1.04 0.94</size></box></geometry></collision>
+    </link>
+  </model>
+</sdf>

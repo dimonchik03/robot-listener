@@ -15,12 +15,13 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
-for package in ('robot_eval', 'robot_approach'):
+for package in ('robot_eval', 'robot_approach', 'medbot_sim'):
     candidate = HERE.parents[2] / package
     if candidate.is_dir() and str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
 
 from robot_eval.metrics import wilson  # noqa: E402
+from robot_eval.objects import object_markdown, vision_markdown, vision_rows  # noqa: E402
 from robot_eval.report import (VARIANT_LABELS, VARIANT_ORDER, load_jsonl,  # noqa: E402
                                scored, summary_json, system_markdown)
 
@@ -90,6 +91,9 @@ def main():
     for run_dir in args.runs:
         episodes.extend(e for e in load_jsonl(run_dir / 'episodes.jsonl')
                         if e.get('variant') != 'capture')
+    objects = [e for e in episodes if e.get('task') == 'T3']
+    if objects:
+        return analyze_objects(objects, args.runs)
     if not scored(episodes):
         print('no scored episodes (capture-only runs go to replay_ladder.py)', file=sys.stderr)
         return 1
@@ -111,6 +115,22 @@ def main():
     print(text)
     for path in plots(episodes, out_dir / 'plots'):
         print('plot: %s' % path)
+    return 0
+
+
+def analyze_objects(episodes, runs):
+    """T3 / A3: the online table plus the paired accuracy table from the logs."""
+    records = []
+    for run_dir in runs:
+        for path in sorted((run_dir / 'vision').glob('*.jsonl')):
+            records.extend(r for r in load_jsonl(path) if 'detections' in r)
+    text = object_markdown(episodes)
+    rows = vision_rows(records)
+    if rows:
+        text += '\n' + vision_markdown(rows)
+    out_dir = runs[0]
+    (out_dir / 'report.md').write_text(text, encoding='utf-8')
+    print(text)
     return 0
 
 

@@ -133,3 +133,129 @@ def pick_goal(person, ray_origin, robot_xy, costmap):
         if best is None or rank < best[0]:
             best = (rank, (gx, gy, yaw, standoff, da))
     return best[1] if best else None
+
+
+# --- objects -------------------------------------------------------------------
+#
+# T3 counts a robot as "at the table" when its centre is 0.10-0.60 m from the
+# table's edge. Nav2 stops on entering its 0.12 m goal tolerance, so the
+# preferred 0.35 m standoff ends at 0.23-0.47 m. Larger standoffs are
+# fallbacks for crowded spots; 0.30 m is the closest a 0.40 x 0.24 m footprint
+# parks without its nose touching the edge.
+OBJECT_STANDOFFS_M = (0.35, 0.45, 0.30)
+OBJECT_ANGLE_STEP_RAD = math.radians(10.0)
+OBJECT_STEP_M = 0.02
+OBJECT_MAX_REACH_M = 3.0
+ROBOT_CLEARANCE_M = 0.10
+
+
+def _segment_distance(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    norm = dx * dx + dy * dy
+    t = 0.0 if norm < 1e-12 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / norm))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def polygon_distance(px, py, polygon):
+    """Distance from a point to a convex polygon (0 inside); points/segments too."""
+    pts = list(polygon)
+    if not pts:
+        return float('inf')
+    if len(pts) == 1:
+        return math.hypot(px - pts[0][0], py - pts[0][1])
+    if len(pts) >= 3:
+        inside = True
+        for i in range(len(pts)):
+            ax, ay = pts[i]
+            bx, by = pts[(i + 1) % len(pts)]
+            if (bx - ax) * (py - ay) - (by - ay) * (px - ax) < 0:
+                inside = False
+                break
+        if inside:
+            return 0.0
+    edges = len(pts) if len(pts) >= 3 else 1
+    return min(_segment_distance(px, py, *pts[i], *pts[(i + 1) % len(pts)])
+               for i in range(edges))
+
+
+def disc_free(costmap, x, y, radius=ROBOT_CLEARANCE_M):
+    """Worst cost under a small disc: (ok, any_unknown)."""
+    if costmap is None:
+        return True, False
+    unknown = False
+    steps = int(radius / costmap.resolution) + 1
+    for dr in range(-steps, steps + 1):
+        for dc in range(-steps, steps + 1):
+            px = x + dc * costmap.resolution
+            py = y + dr * costmap.resolution
+            if math.hypot(px - x, py - y) > radius:
+                continue
+            v = costmap.at(px, py)
+            if v is None or v >= COST_INSCRIBED:
+                return False, unknown
+            unknown |= v == COST_UNKNOWN
+    return True, unknown
+
+
+def object_goal_candidates(polygon, standoff):
+    """Poses `standoff` from the polygon edge, on rays from its centre.
+
+    Along a ray from an interior point the distance to a convex polygon only
+    grows, so the standoff point is found by bisection (the manager computes
+    this while the task is LOCATING; a stepped search over a 40-vertex RGB-D
+    hull took a noticeable fraction of a second).
+    """
+    pts = list(polygon)
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    out = []
+    n = int(round(2.0 * math.pi / OBJECT_ANGLE_STEP_RAD))
+    for k in range(n):
+        a = k * OBJECT_ANGLE_STEP_RAD
+        ca, sa = math.cos(a), math.sin(a)
+        if polygon_distance(cx + OBJECT_MAX_REACH_M * ca, cy + OBJECT_MAX_REACH_M * sa,
+                            pts) < standoff:
+            continue
+        lo, hi = 0.0, OBJECT_MAX_REACH_M
+        while hi - lo > OBJECT_STEP_M / 4.0:
+            mid = (lo + hi) / 2.0
+            if polygon_distance(cx + mid * ca, cy + mid * sa, pts) >= standoff:
+                hi = mid
+            else:
+                lo = mid
+        gx, gy = cx + hi * ca, cy + hi * sa
+        # Face the nearest point of the object, not its centre: from the side
+        # of a long table the centre can be 40 deg off the edge in front.
+        edges = len(pts) if len(pts) >= 3 else max(1, len(pts) - 1)
+        i = min(range(edges), key=lambda e: _segment_distance(
+            gx, gy, *pts[e], *pts[(e + 1) % len(pts)]))
+        ax, ay = pts[i]
+        bx, by = pts[(i + 1) % len(pts)]
+        dx, dy = bx - ax, by - ay
+        norm = dx * dx + dy * dy
+        s = 0.0 if norm < 1e-12 else max(0.0, min(1.0, ((gx - ax) * dx + (gy - ay) * dy) / norm))
+        nx, ny = ax + s * dx, ay + s * dy
+        out.append((gx, gy, math.atan2(ny - gy, nx - gx)))
+    return out
+
+
+def pick_object_goal(polygon, robot_xy, costmap):
+    """(x, y, yaw, standoff) next to an object footprint, or None if boxed in.
+
+    The first standoff with any free candidate wins; within it the candidate
+    nearest the robot, known space before unknown.
+    """
+    if not polygon:
+        return None
+    for standoff in OBJECT_STANDOFFS_M:
+        best = None
+        for gx, gy, yaw in object_goal_candidates(polygon, standoff):
+            ok, unknown = disc_free(costmap, gx, gy)
+            if not ok:
+                continue
+            rank = (1 if unknown else 0, math.hypot(gx - robot_xy[0], gy - robot_xy[1]))
+            if best is None or rank < best[0]:
+                best = (rank, (gx, gy, yaw, standoff))
+        if best is not None:
+            return best[1]
+    return None

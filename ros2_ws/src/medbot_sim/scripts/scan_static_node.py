@@ -17,7 +17,8 @@ from rclpy.node import Node
 from rclpy.qos import QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 
-from medbot_sim.people_mask import mask_people
+from medbot_sim import furniture
+from medbot_sim.people_mask import mask_footprints, mask_people
 
 LIDAR_FALLBACK_X = 0.08     # medbot.urdf.xacro lidar_joint, used only if TF is late
 GT_STALE_S = 1.0
@@ -46,6 +47,19 @@ class ScanStatic(Node):
         for name in ('person', 'person_2'):
             self.create_subscription(PoseStamped, '/gt/%s_pose' % name,
                                      lambda m, k=name: self.people.__setitem__(k, m), 5)
+        # Furniture ground truth: footprints from furniture.yaml, poses live, so
+        # a table moved between trials is masked where it now stands.
+        self.furniture = {}
+        try:
+            layout = furniture.load()
+        except (OSError, ValueError) as exc:
+            self.get_logger().warn('no furniture layout, masking people only: %s' % exc)
+            layout = {'instances': {}}
+        self.footprints = {name: furniture.instance_footprint(layout, name)
+                           for name in layout['instances']}
+        for name in self.footprints:
+            self.create_subscription(PoseStamped, '/gt/%s_pose' % name,
+                                     lambda m, k=name: self.furniture.__setitem__(k, m), 5)
         self.tf_buffer = tf2_ros.Buffer()
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
         self.create_timer(2.0, self.cache_lidar_offset)
@@ -75,9 +89,17 @@ class ScanStatic(Node):
                   if abs(now - stamp_s(m.header.stamp)) <= GT_STALE_S]
         ranges, masked = mask_people(msg.ranges, msg.angle_min, msg.angle_increment,
                                      msg.range_max, lidar, people)
-        if masked:
+        # Furniture poses are static between moves, so no staleness check: a
+        # pose_static stream at 5 Hz stops only when the model is removed, and
+        # the last known pose is then still the best mask.
+        boxes = [(self.footprints[k], (m.pose.position.x, m.pose.position.y,
+                                       yaw_of(m.pose.orientation)))
+                 for k, m in self.furniture.items()]
+        ranges, masked_f = mask_footprints(ranges, msg.angle_min, msg.angle_increment,
+                                           msg.range_max, lidar, boxes)
+        if masked or masked_f:
             msg.ranges = ranges
-            self.masked_total += masked
+            self.masked_total += masked + masked_f
         self.pub.publish(msg)
 
 

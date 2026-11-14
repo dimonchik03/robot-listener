@@ -66,6 +66,8 @@ from std_msgs.msg import Bool, String
 
 from courier_sim.doa_model import (DEFAULT_BIAS_DEG, DEFAULT_DROPOUT_P,
                                    DEFAULT_OUTLIER_P, DEFAULT_SIGMA_DEG)
+from medbot_sim import furniture
+from robot_eval.objects import grid_with_furniture
 from robot_eval.metrics import (COLLISION_DISTANCE_M, COME_HERE_MAX_M, COME_HERE_MIN_M,
                                 come_here_success, min_distance, path_length, spl_term)
 from robot_eval.planning import OccGrid, come_here_reference
@@ -84,7 +86,7 @@ DEFAULT_DOA_SEED = 20260830
 PARK_XY = (50.0, 50.0)
 TERMINAL = {'ARRIVED', 'FAILED', 'CANCELED', 'FAULTED'}
 IDLE_STATES = {'IDLE', 'ARRIVED', 'CANCELED', 'FAILED'}
-# Looser than Nav2's own goal checker (0.22 m / 0.22 rad), otherwise a home goal
+# Looser than Nav2's own goal checker (0.12 m / 0.22 rad), otherwise a home goal
 # that Nav2 calls reached would be retried forever. Exact placement does not
 # matter: the person is placed relative to the robot's actual pose.
 HOME_TOL_XY = 0.30
@@ -188,6 +190,16 @@ class TrialRunner(Node):
         self.create_subscription(PoseStamped, '/gt/robot_pose', self.on_gt_robot, 10)
         self.create_subscription(PoseStamped, '/gt/person_pose',
                                  lambda m: setattr(self, 'gt_person', m), 10)
+        # Furniture is not in the SLAM map (medbot_sim/people_mask.py), but a
+        # person must not be placed on a chair, and L_ref must go round it.
+        self.gt_furniture = {}
+        try:
+            self.layout = furniture.load()
+        except (OSError, ValueError):
+            self.layout = {'instances': {}}
+        for name in self.layout['instances']:
+            self.create_subscription(PoseStamped, '/gt/%s_pose' % name,
+                                     lambda m, k=name: self.gt_furniture.__setitem__(k, m), 5)
         self.create_subscription(TransformStamped, '/gt/map_offset',
                                  lambda m: setattr(self, 'offset_msg', m), 10)
         self.create_subscription(LaserScan, '/scan', self.on_scan, qos_profile_sensor_data)
@@ -293,6 +305,17 @@ class TrialRunner(Node):
             raise RuntimeError('no /gt/map_offset')
         return Offset(self.offset_msg)
 
+    def scene_grid(self):
+        """/map plus the furniture footprints (ground truth, map frame)."""
+        grid = OccGrid.from_dict(grid_dict(self.map_msg))
+        off = self.offset()
+        boxes = []
+        for name, msg in self.gt_furniture.items():
+            p = msg.pose
+            boxes.append((furniture.instance_footprint(self.layout, name),
+                          off.to_map(p.position.x, p.position.y, yaw_of(p.orientation))))
+        return grid_with_furniture(grid, boxes)
+
     def gt_pose(self):
         p = self.gt_robot.pose
         return (p.position.x, p.position.y, yaw_of(p.orientation))
@@ -311,7 +334,8 @@ class TrialRunner(Node):
     def initialize(self):
         self.wait(lambda: all(x is not None for x in (
             self.status, self.gt_robot, self.odom, self.clock, self.map_msg,
-            self.offset_msg)) and len(self.scans) > 0, 60, 'live stack')
+            self.offset_msg)) and len(self.scans) > 0
+            and len(self.gt_furniture) == len(self.layout['instances']), 60, 'live stack')
         # A fresh listener needs the first dynamic map->odom message before the
         # tree is connected; looking up earlier raises ConnectivityException.
         self.wait(lambda: all(self.tf_buffer.can_transform('map', frame, rclpy.time.Time())
@@ -524,7 +548,7 @@ class TrialRunner(Node):
             offset = self.offset()
             px, py, pyaw = relative_pose(robot_gt, scenario['distance'],
                                          math.radians(scenario['bearing_deg']))
-            grid = OccGrid.from_dict(grid_dict(self.map_msg))
+            grid = self.scene_grid()
             mic = self.map_pose('mic_array_frame')
             ok, why = placement_check(grid, mic[:2], offset.to_map(px, py)[:2],
                                       clearance=PLACEMENT_RECHECK_CLEARANCE_M)
@@ -756,7 +780,7 @@ def main():
     exit_code = 0
     try:
         node.initialize()
-        grid = OccGrid.from_dict(grid_dict(node.map_msg))
+        grid = node.scene_grid()
         mic = node.map_pose('mic_array_frame')
         scenarios, rejected = generate(grid, node.home, mic[:2], parse_list(args.distances),
                                        parse_bearings(args.bearings), args.per_distance,

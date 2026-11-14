@@ -26,12 +26,23 @@ import tf2_ros
 from geometry_msgs.msg import PoseArray, PoseStamped, TransformStamped
 from rclpy.node import Node
 
+from medbot_sim import furniture
+
 # (input PoseArray topic, output PoseStamped topic)
 MODELS = (
     ('/gt/robot_pose_v', '/gt/robot_pose'),        # the robot
     ('/gt/person_pose_v', '/gt/person_pose'),      # the speaker mock_doa follows
     ('/gt/person_2_pose_v', '/gt/person_2_pose'),  # two-speaker distractor
 )
+
+
+def furniture_models():
+    """Furniture instances from furniture.yaml, bridged by sim.launch.py."""
+    try:
+        names = furniture.load()['instances']
+    except (OSError, ValueError):
+        return ()
+    return tuple(('/gt/%s_pose_v' % n, '/gt/%s_pose' % n) for n in names)
 ROBOT_TOPIC = '/gt/robot_pose_v' 
 GT_FRAME = 'gt_world'
 PUBLISH_HZ = 15.0           # decimate the high-rate pose/info stream
@@ -50,7 +61,7 @@ class GtPose(Node):
         super().__init__('gt_pose')
         self.latest = {}
         self.pubs = {}
-        for in_topic, out_topic in MODELS:
+        for in_topic, out_topic in MODELS + furniture_models():
             self.pubs[in_topic] = self.create_publisher(PoseStamped, out_topic, 1)
             self.create_subscription(
                 PoseArray, in_topic,

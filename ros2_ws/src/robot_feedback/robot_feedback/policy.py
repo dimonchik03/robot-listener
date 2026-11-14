@@ -27,7 +27,10 @@ REASONS = {
     'waiting_timeout': 'Час очікування минув.',
     'nav_timeout': 'Не встигаю дістатися цілі.',
     'unknown_location': 'Не знаю цього місця. Уточніть назву.',
-    'object_not_found': 'Не знаю, де цей предмет. Назвіть місце, де він стоїть.',
+    'object_not_found': 'Не знайшов цей предмет. Назвіть місце, де він стоїть.',
+    'object_goal_blocked': 'Бачу предмет, але не можу під’їхати до нього.',
+    'object_perception_unavailable': 'Камера зараз недоступна.',
+    'position_unavailable': 'Не можу визначити свою позицію на карті.',
     'location_stale': 'Моя карта змінилася. Навчіть це місце ще раз.',
     'location_memory_unavailable': 'Пам’ять місць зараз недоступна.',
     'ambiguous': 'Уточніть, будь ласка, до кого під’їхати.',
@@ -64,12 +67,18 @@ PHRASES = {
     'arrived': 'Я прибув.', 'failed': 'Не можу виконати завдання.',
     'fault': 'Рух заблоковано. Перевірте стан робота.',
 }
+# A 'navigating' event normally says "Їду до цілі"; search legs are different:
+# the first one says what is going on, the following turns stay quiet.
+NAVIGATING_REASONS = {
+    'search_started': 'Не бачу предмета. Оглядаюся.',
+    'search_leg': None,
+}
 RETRY_QUESTION = 'Спробувати ще раз чи скасувати завдання?'
 WAITING_RETRY_REASONS = frozenset(('navigation_failed', 'navigation_timeout',
                                   'arrival_outside_tolerance', 'no_path'))
 CRITICAL_PHRASES = tuple(dict.fromkeys([
     PHRASES[k] for k in ('stopping', 'stopped', 'arrived', 'failed', 'waiting', 'clarify')
-] + list(REASONS.values()) + [REASONS[k] + ' ' + RETRY_QUESTION
+] + [t for t in NAVIGATING_REASONS.values() if t] + list(REASONS.values()) + [REASONS[k] + ' ' + RETRY_QUESTION
                             for k in sorted(WAITING_RETRY_REASONS)]))
 TERMINAL_STATES = frozenset(('stopped', 'arrived', 'succeeded', 'failed', 'cancelled', 'canceled', 'faulted'))
 
@@ -107,6 +116,10 @@ def announcement(event, status, previous=''):
     if kind not in PHRASES:
         return None
     text = PHRASES[kind]
+    if kind == 'navigating' and reason in NAVIGATING_REASONS:
+        if NAVIGATING_REASONS[reason] is None:
+            return None
+        text = NAVIGATING_REASONS[reason]
     if kind in ('failed', 'fault', 'waiting', 'clarify'):
         text = REASONS.get(reason, text)
     if kind == 'waiting' and reason in WAITING_RETRY_REASONS:

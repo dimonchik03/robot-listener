@@ -30,6 +30,7 @@
   <exec_depend>courier_sim</exec_depend>
   <exec_depend>robot_speech</exec_depend>
   <exec_depend>robot_approach</exec_depend>
+  <exec_depend>robot_vision</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

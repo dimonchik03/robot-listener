@@ -13,6 +13,7 @@ install(PROGRAMS
   scripts/replay_ladder.py
   scripts/analyze_trials.py
   scripts/eval_commands.py
+  scripts/object_trials.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

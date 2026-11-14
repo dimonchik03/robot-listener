@@ -61,3 +61,48 @@ def mask_people(ranges, angle_min, angle_increment, range_max, lidar_pose, peopl
                 masked += 1
                 break
     return out, masked
+
+
+# Furniture is semi-static: it stays put for a trial but the evaluation moves it
+# between trials (the "object was moved after teaching" scene). For the same
+# reason as people it is kept out of the SLAM map; the Nav2 obstacle layers and
+# the robot's perception still see it in the full /scan.
+FURNITURE_MARGIN_M = 0.05
+
+
+def mask_footprints(ranges, angle_min, angle_increment, range_max, lidar_pose, boxes,
+                    margin=FURNITURE_MARGIN_M):
+    """Return (new_ranges, n_masked) with beams that end on a footprint removed.
+
+    boxes is a sequence of (footprint, pose) in the lidar_pose frame, footprint
+    [xmin, ymin, xmax, ymax] in the model frame (see furniture.py).
+    """
+    from medbot_sim.furniture import bounding_radius, signed_distance
+
+    if not boxes:
+        return list(ranges), 0
+    lx, ly, lyaw = lidar_pose
+    shadows = []
+    for footprint, pose in boxes:
+        reach = bounding_radius(footprint) + margin
+        dx, dy = pose[0] - lx, pose[1] - ly
+        d = math.hypot(dx, dy)
+        half = None if d <= reach else math.asin(min(1.0, reach / d))
+        shadows.append((math.atan2(dy, dx), half, footprint, pose))
+    out = list(ranges)
+    masked = 0
+    for i, r in enumerate(ranges):
+        if not math.isfinite(r) or r > range_max:
+            continue
+        a = lyaw + angle_min + i * angle_increment
+        ex, ey = lx + r * math.cos(a), ly + r * math.sin(a)
+        for centre, half, footprint, pose in shadows:
+            if half is not None:
+                diff = math.atan2(math.sin(a - centre), math.cos(a - centre))
+                if abs(diff) > half:
+                    continue
+            if signed_distance(ex, ey, footprint, pose) <= margin:
+                out[i] = range_max + 1.0
+                masked += 1
+                break
+    return out, masked

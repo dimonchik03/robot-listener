@@ -19,6 +19,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   msg/LidState.msg
   msg/MissionRecord.msg
   msg/MissionState.msg
+  msg/ObjectInstance.msg
   msg/RefineHint.msg
   msg/SpeechSegment.msg
   msg/Transcript.msg
@@ -33,6 +34,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   srv/ListLocations.srv
   srv/MockSay.srv
   srv/PlacePerson.srv
+  srv/PlaceObject.srv
+  srv/QueryObjects.srv
   srv/OpenLid.srv
   srv/RememberLocation.srv
   srv/SetDoaNoise.srv

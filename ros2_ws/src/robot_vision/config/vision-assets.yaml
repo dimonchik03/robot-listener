@@ -1,0 +1,16 @@
+# Detector weights for robot_vision. YOLOX (Ge et al., 2021, arXiv:2107.08430,
+# Apache-2.0), COCO-trained ONNX exports from the official release 0.1.1rc0.
+# Input is BGR 0..255, letterboxed with 114, no normalisation (0.1.1+ export).
+# `make vision-assets` downloads them into ros2_ws/models/detector and checks
+# sha256; furniture archives are listed in medbot_sim/config/furniture.yaml.
+detector:
+  yolox_s:
+    url: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx
+    sha256: c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063
+    size_bytes: 35858002
+    input: 640
+  yolox_tiny:
+    url: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx
+    sha256: 427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7
+    size_bytes: 20219662
+    input: 416

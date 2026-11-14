@@ -1,0 +1,8 @@
+# Ask robot_vision which objects of a category it knows about.
+# mode: rgbd | rgb_lidar | oracle; empty = the node's object_mode parameter.
+string category
+string mode
+---
+bool ok
+string detail
+robot_msgs/ObjectInstance[] objects

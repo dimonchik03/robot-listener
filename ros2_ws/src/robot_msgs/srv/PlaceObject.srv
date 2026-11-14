@@ -1,0 +1,13 @@
+# Move a furniture instance of medbot_sim/config/furniture.yaml, for the object
+# search scenes ("the table was moved after the robot was taught where it is").
+# Pose in the Gazebo world frame (gt_world), like PlacePerson.
+string name
+float32 x
+float32 y
+float32 yaw
+---
+bool ok
+string detail
+
+# Read back from ground truth after the move settled.
+geometry_msgs/Pose confirmed

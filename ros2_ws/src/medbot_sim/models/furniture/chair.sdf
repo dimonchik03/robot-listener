@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!-- Dining chair: Fuel "Dining Chair" (OpenRobotics, CC BY 4.0), unscaled.
+     Spawned by person_spawner_node from medbot_sim/config/furniture.yaml; the
+     meshes come from the Fuel archive fetched by `make vision-assets` into
+     ros2_ws/models/fuel (GZ_SIM_RESOURCE_PATH). The link is turned so that the
+     seat / long side faces +x: an instance yaw is where the object "looks". -->
+<sdf version="1.9">
+  <model name="__INSTANCE__">
+    <static>true</static>
+    <plugin filename="gz-sim-pose-publisher-system"
+            name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>false</publish_link_pose>
+      <publish_collision_pose>false</publish_collision_pose>
+      <publish_visual_pose>false</publish_visual_pose>
+      <publish_model_pose>true</publish_model_pose>
+      <use_pose_vector_msg>true</use_pose_vector_msg>
+      <!-- Static model: without static_publisher nothing is ever published. -->
+      <static_publisher>true</static_publisher>
+      <static_update_frequency>5</static_update_frequency>
+      <update_frequency>5</update_frequency>
+    </plugin>
+    <link name="link">
+      <pose>0 0 0 0 0 1.5707963</pose>
+      <visual name="visual">
+        <geometry><mesh><uri>model://DiningChair/meshes/diningchair.dae</uri></mesh></geometry>
+        <material>
+          <diffuse>1 1 1</diffuse>
+          <specular>1 1 1</specular>
+          <pbr><metal>
+            <albedo_map>model://DiningChair/materials/textures/DiningChair_Albedo.jpg</albedo_map>
+            <normal_map>model://DiningChair/materials/textures/DiningChair_Normal.jpg</normal_map>
+            <roughness_map>model://DiningChair/materials/textures/DiningChair_Roughness.jpg</roughness_map>
+          </metal></pbr>
+        </material>
+      </visual>
+      <collision name="Box001"><pose>-0.146568 0.202837 0.217947 -0.0345933 0.0 0.0</pose><geometry><box><size>0.04 0.04 0.436154</size></box></geometry></collision>
+      <collision name="Box002"><pose>-0.178948 -0.198708 0.217889 0.0415208 0.0 0.0</pose><geometry><box><size>0.04 0.04 0.436154</size></box></geometry></collision>
+      <collision name="Box003"><pose>0.0 -0.000563771 0.372588 0.0 0.0 0.0</pose><geometry><box><size>0.3996 0.4468 0.148292</size></box></geometry></collision>
+      <collision name="Box004"><pose>0.0 0.246451 0.700029 -0.156988 0.0 0.0</pose><geometry><box><size>0.35964 0.0272995 0.52543</size></box></geometry></collision>
+      <collision name="Box005"><pose>0.17895 -0.198708 0.217889 0.0415208 0.0 0.0</pose><geometry><box><size>0.04 0.04 0.436154</size></box></geometry></collision>
+      <collision name="Box006"><pose>0.14657 0.202837 0.217947 -0.0345933 0.0 0.0</pose><geometry><box><size>0.04 0.04 0.436154</size></box></geometry></collision>
+    </link>
+  </model>
+</sdf>

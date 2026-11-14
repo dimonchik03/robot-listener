@@ -18,6 +18,7 @@ readable by someone who has never seen launch_testing.
 """
 
 import math
+import struct
 import sys
 import time
 import uuid
@@ -31,12 +32,12 @@ from rclpy.parameter import Parameter
 from rclpy.qos import (QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy,
                        qos_profile_sensor_data)
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import Image, LaserScan
 
 from robot_msgs.msg import DoaFrame, Transcript, TaskStatus, FastStop
 from std_msgs.msg import String
 from robot_msgs.srv import (ForgetLocation, GetLocation, ListLocations, MockSay,
-                            PlacePerson, RememberLocation, TaskControl)
+                            PlacePerson, QueryObjects, RememberLocation, TaskControl)
 
 # Substrings, not exact names: the ros2 daemon may or may not be involved and
 # namespacing must not matter here.
@@ -45,6 +46,7 @@ REQUIRED_NODES = (
     'person_spawner', 'slam_toolbox', 'location_memory', 'mock_doa',
     'controller_server', 'planner_server', 'bt_navigator',
     'approach_manager', 'motion_gate', 'robot_feedback',
+    'depth_noise', 'furniture_bridge', 'object_perception',
 )
 
 DRIVE_SPEED = 0.15          # m/s, well under desired_linear_vel 0.25 in nav2.yaml
@@ -57,7 +59,7 @@ LEG_MIN_BEAMS = 6           # ~16 expected: two 0.06 m legs at 0.9 m, 0.9 deg/be
 DOA_MIN_FRAMES = 8          # 15 Hz * 1.2 s = 18, minus 10 % dropout
 DOA_MAX_ERR_DEG = 20.0      # 5 deg mount bias + 10 deg sigma + 5 % outliers
 NAV_STEP_M = 1.0
-NAV_XY_TOL_M = 0.35         # xy_goal_tolerance 0.22 + margin; thesis: 0.25 at hardware
+NAV_XY_TOL_M = 0.35         # xy_goal_tolerance 0.12 + margin; thesis: 0.25 at hardware
 NAV_TIMEOUT_S = 150.0
 
 PLACE = 'Роботе, привіт!'
@@ -105,6 +107,15 @@ class Smoke(Node):
         self.create_subscription(DoaFrame, '/mock/doa_truth', self.truth.append, 100)
         self.create_subscription(Transcript, '/speech/transcript',
                                  lambda m: setattr(self, 'transcript', m), 10)
+        self.rgb_count = 0
+        self.depth = None
+        self.depth_count = 0
+        self.table = None
+        self.create_subscription(Image, '/camera/image', self._on_rgb, qos_profile_sensor_data)
+        self.create_subscription(Image, '/camera/depth', self._on_depth, qos_profile_sensor_data)
+        self.create_subscription(PoseStamped, '/gt/table_1_pose',
+                                 lambda m: setattr(self, 'table', m), 1)
+        self.objects = self.create_client(QueryObjects, '/objects/query')
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel_manual', 1)
         self.heartbeat = self.create_publisher(String, '/motion/heartbeat', 10)
         self.stop_pub = self.create_publisher(FastStop, '/fast_stop', 10)
@@ -127,6 +138,13 @@ class Smoke(Node):
 
     def _on_clock(self, msg):
         self.clock = msg.clock.sec + msg.clock.nanosec * 1e-9
+
+    def _on_rgb(self, msg):
+        self.rgb_count += 1
+
+    def _on_depth(self, msg):
+        self.depth = msg
+        self.depth_count += 1
 
     def _on_scan(self, msg):
         self.scan = msg
@@ -216,6 +234,41 @@ class Smoke(Node):
         frac = inband / max(1, len(s.ranges))
         ok = hz >= 5.0 and inf == 0 and frac > 0.5 and len(s.ranges) == 400
         return ok, '%.1f Hz sim, %d beams, %d inf, %.0f%% in-band' % (hz, len(s.ranges), inf, 100 * frac)
+
+    def check_camera(self):
+        self.wait_until(lambda: self.depth is not None and self.table is not None, 30.0)
+        n_rgb, n_depth, t0 = self.rgb_count, self.depth_count, self.clock
+        self.spin_sim(2.0)
+        dt = max(1e-6, self.clock - t0)
+        hz_rgb, hz_depth = (self.rgb_count - n_rgb) / dt, (self.depth_count - n_depth) / dt
+        d = self.depth
+        if d.encoding == '16UC1':
+            values = struct.unpack('<%dH' % (len(d.data) // 2), bytes(d.data))
+            valid = sum(1 for v in values if v > 0) / max(1, len(values))
+        else:
+            values = struct.unpack('<%df' % (len(d.data) // 4), bytes(d.data))
+            valid = sum(1 for v in values if math.isfinite(v)) / max(1, len(values))
+        ok = hz_rgb >= 2.5 and hz_depth >= 2.5 and valid > 0.5     # camera runs at 3 Hz
+        return ok, ('rgb %.1f Hz, depth %.1f Hz %s (sim), %.0f%% valid depth, '
+                    'table_1 at (%.2f, %.2f)' % (hz_rgb, hz_depth, d.encoding, 100 * valid,
+                                                 self.table.pose.position.x,
+                                                 self.table.pose.position.y))
+
+    def check_objects(self):
+        if not self.objects.wait_for_service(timeout_sec=20.0):
+            return False, '/objects/query unavailable'
+        found = {}
+        for category in ('table', 'chair', 'sofa', 'armchair'):
+            future = self.objects.call_async(QueryObjects.Request(category=category,
+                                                                  mode='oracle'))
+            self.wait_until(future.done, 10.0)
+            r = future.result()
+            if r is None or not r.ok:
+                return False, 'oracle query failed for %s: %s' % (
+                    category, r.detail if r else 'no reply')
+            found[category] = len(r.objects)
+        ok = found == {'table': 1, 'chair': 2, 'sofa': 1, 'armchair': 1}
+        return ok, 'oracle sees ' + ', '.join('%s %d' % kv for kv in found.items())
 
     def check_map(self):
         self.wait_until(lambda: self.map is not None, 30.0)
@@ -406,6 +459,8 @@ def main():
         node.run('S09', 'mock utterance: DoA + transcript', node.check_doa)
         node.run('S10', 'location memory (uk morphology)', node.check_memory)
         node.run('S11', 'Nav2 NavigateToPose', node.check_nav)
+        node.run('S12', 'RGB-D camera and Fuel furniture', node.check_camera)
+        node.run('S13', 'object memory query (oracle)', node.check_objects)
         return node.report()
     finally:
         node.destroy_node()

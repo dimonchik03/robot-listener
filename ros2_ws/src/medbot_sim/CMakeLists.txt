@@ -16,6 +16,7 @@ install(PROGRAMS
   scripts/gt_pose_node.py
   scripts/person_spawner_node.py
   scripts/scan_static_node.py
+  scripts/depth_noise_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

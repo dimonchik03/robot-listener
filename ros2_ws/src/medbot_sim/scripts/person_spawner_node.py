@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spawn and reposition the person model between evaluation trials.
+"""Spawn and reposition the person models and the furniture between trials.
 
 Spawned at runtime rather than baked into the world, because the evaluation
 sweep needs dozens of poses per session and the defense demo needs the person
@@ -10,7 +10,12 @@ bridge. Both were checked on this image; the CLI is the one that is certain to
 work, it ships with ros-gz, and the whole harness is blocked on this single
 capability - so it gets the dependable path, not the elegant one.
 
-IMPORTANT: only the person is ever moved. Teleporting the ROBOT would break
+Furniture (medbot_sim/config/furniture.yaml) is spawned here at start-up from
+the Fuel-based templates in models/furniture and can be moved with
+/sim/place_object or put back with /sim/reset_furniture - the object-search
+scenes need "the table was moved after the robot learned where it was".
+
+IMPORTANT: only people and furniture are ever moved. Teleporting the ROBOT would break
 odometry and SLAM continuity (/odom would jump and slam_toolbox would fight
 it), silently poisoning every metric collected afterwards. Trials that need a
 different robot pose send it a Nav2 goal instead.
@@ -29,7 +34,10 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 
-from robot_msgs.srv import PlacePerson
+from std_srvs.srv import Trigger
+
+from medbot_sim import furniture
+from robot_msgs.srv import PlaceObject, PlacePerson
 
 WORLD = 'apartment'
 PLACE_TOLERANCE_M = 0.05
@@ -38,6 +46,23 @@ PLACE_TIMEOUT_S = 3.0
 # caller is allowed to fire an utterance.
 SETTLE_S = 0.4
 GZ_TIMEOUT_MS = 3000
+# Gazebo may still be loading when this node starts; furniture waits that long
+# for the world's create service before giving up.
+STARTUP_WAIT_S = 90.0
+FURNITURE_TIMEOUT_S = 10.0
+
+
+def yaw_of(q):
+    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+
+def gz_has_service(name):
+    try:
+        result = subprocess.run(['gz', 'service', '-l'], capture_output=True, text=True,
+                                timeout=10.0)
+    except subprocess.TimeoutExpired:
+        return False
+    return '/world/%s/%s' % (WORLD, name) in result.stdout.split()
 
 
 def gz_service(name, reqtype, reptype, req):
@@ -72,6 +97,29 @@ class PersonSpawner(Node):
         self.create_service(PlacePerson, 'mock/place_person', self.on_place,
                             callback_group=self.group)
 
+        self.layout = None
+        self.templates = {}
+        try:
+            self.layout = furniture.load()
+        except (OSError, ValueError) as exc:
+            self.get_logger().error('furniture layout unreadable, no furniture: %s' % exc)
+        if self.layout is not None:
+            for kind, spec in self.layout['types'].items():
+                with open(os.path.join(share, 'models', 'furniture', spec['template']),
+                          encoding='utf-8') as f:
+                    self.templates[kind] = f.read()
+            for name in self.layout['instances']:
+                self.create_subscription(
+                    PoseStamped, '/gt/%s_pose' % name,
+                    lambda m, k=name: self.gt.__setitem__(k, m), 1,
+                    callback_group=self.group)
+            self.create_service(PlaceObject, 'sim/place_object', self.on_place_object,
+                                callback_group=self.group)
+            self.create_service(Trigger, 'sim/reset_furniture', self.on_reset_furniture,
+                                callback_group=self.group)
+            self.startup = self.create_timer(1.0, self.spawn_furniture,
+                                             callback_group=self.group)
+
     def on_place(self, req, resp):
         # Remove-then-create is the guaranteed path: set_pose on a static model
         # is version-dependent, and a silent no-op here would corrupt a whole
@@ -100,21 +148,100 @@ class PersonSpawner(Node):
         resp.detail = 'placed'
         return resp
 
+    def missing_assets(self):
+        """Fuel asset folders not found on GZ_SIM_RESOURCE_PATH."""
+        roots = [p for p in os.environ.get('GZ_SIM_RESOURCE_PATH', '').split(':') if p]
+        needed = {spec['asset'] for spec in self.layout['types'].values()}
+        return sorted(a for a in needed
+                      if not any(os.path.isfile(os.path.join(r, a, 'model.sdf')) for r in roots))
+
+    def spawn_furniture(self):
+        """One-shot: put every instance at its default pose once Gazebo is up."""
+        self.startup.cancel()
+        missing = self.missing_assets()
+        if missing:
+            self.get_logger().error(
+                'Fuel furniture not downloaded (%s): run `make vision-assets`; '
+                'the world stays without furniture' % ', '.join(missing))
+            return
+        deadline = time.monotonic() + STARTUP_WAIT_S
+        while not gz_has_service('create'):
+            if time.monotonic() > deadline:
+                self.get_logger().error('Gazebo create service never appeared, no furniture')
+                return
+            time.sleep(1.0)
+        placed = 0
+        for name, inst in self.layout['instances'].items():
+            x, y, yaw = inst['pose']
+            ok, detail = self.place_furniture(name, x, y, yaw)
+            placed += ok
+            if not ok:
+                self.get_logger().error('furniture %s not placed: %s' % (name, detail))
+        self.get_logger().info('furniture placed: %d/%d'
+                               % (placed, len(self.layout['instances'])))
+
+    def place_furniture(self, name, x, y, yaw):
+        inst = self.layout['instances'].get(name)
+        if inst is None:
+            return False, 'unknown furniture instance %r' % name
+        gz_service('remove', 'gz.msgs.Entity', 'gz.msgs.Boolean',
+                   'name: "%s", type: MODEL' % name)
+        sdf = self.templates[inst['type']].replace('__INSTANCE__', name)
+        ok, detail = gz_service(
+            'create', 'gz.msgs.EntityFactory', 'gz.msgs.Boolean',
+            'sdf: %r, pose: {position: {x: %f, y: %f, z: 0.0}, '
+            'orientation: {z: %f, w: %f}}, name: "%s", allow_renaming: false'
+            % (sdf, x, y, math.sin(yaw / 2.0), math.cos(yaw / 2.0), name))
+        if not ok:
+            return False, 'create failed: %s' % detail[:200]
+        # The first spawn of a type also loads its mesh in the server.
+        if not self.await_pose(name, x, y, timeout=FURNITURE_TIMEOUT_S):
+            return False, 'spawned but ground truth never confirmed the pose'
+        return True, 'placed'
+
+    def on_place_object(self, req, resp):
+        ok, detail = self.place_furniture(req.name, req.x, req.y, req.yaw)
+        resp.ok = ok
+        resp.detail = detail
+        if ok:
+            resp.confirmed = self.gt[req.name].pose
+        return resp
+
+    def on_reset_furniture(self, req, resp):
+        failed = []
+        for name, inst in self.layout['instances'].items():
+            x, y, yaw = inst['pose']
+            pose = self.gt.get(name)
+            if pose is not None and math.hypot(pose.pose.position.x - x,
+                                               pose.pose.position.y - y) <= PLACE_TOLERANCE_M \
+                    and abs(math.remainder(yaw_of(pose.pose.orientation) - yaw,
+                                           2.0 * math.pi)) <= 0.05:
+                continue
+            ok, detail = self.place_furniture(name, x, y, yaw)
+            if not ok:
+                failed.append('%s: %s' % (name, detail))
+        resp.success = not failed
+        resp.message = '; '.join(failed) or 'default layout'
+        return resp
+
     def await_arrival(self, req):
+        return self.await_pose(req.name, req.x, req.y)
+
+    def await_pose(self, name, x, y, timeout=PLACE_TIMEOUT_S):
         """Block until ground truth agrees, so trials cannot start early.
 
         Waits on wall time, not the ROS clock: the executor keeps spinning on
         other threads and delivers the pose updates this loop is polling for.
         """
-        self.gt.pop(req.name, None)
-        deadline = time.monotonic() + PLACE_TIMEOUT_S
+        self.gt.pop(name, None)
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             time.sleep(0.05)
-            pose = self.gt.get(req.name)
+            pose = self.gt.get(name)
             if pose is None:
                 continue
-            dx = pose.pose.position.x - req.x
-            dy = pose.pose.position.y - req.y
+            dx = pose.pose.position.x - x
+            dy = pose.pose.position.y - y
             if math.hypot(dx, dy) <= PLACE_TOLERANCE_M:
                 time.sleep(SETTLE_S)
                 return True

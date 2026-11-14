@@ -8,8 +8,16 @@ Two ways to obtain the target, one lifecycle:
   /intent/come_here (ComeHereIntent)  acoustic grounding of the speaker
   /intent/task (TaskRequest)          a named target: a taught location
                                       (courier_memory), or an object class.
-Objects are resolved through location memory for now - the baseline's
-"objects only as taught points" - until the RGB-D grounder is connected.
+
+Objects (parameter object_mode, switchable at run time for the A3 runs):
+  memory     the baseline: an object is only a taught point (GetLocation);
+  rgbd       robot_vision's memory built from detector + depth (S*);
+  rgb_lidar  the same detections placed with the 2-D scan instead of depth;
+  oracle     the simulator's ground truth (upper bound).
+In the perception modes an object not yet seen is searched for actively
+(robot_approach.object_search): look around, then the object's taught place,
+then the other taught places. Every search leg is an ordinary monitored goal;
+the memory is queried after each leg and once a second during it.
 """
 
 import copy
@@ -23,21 +31,39 @@ import rclpy
 import tf2_ros
 from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.action import ActionClient
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
+from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
 from std_msgs.msg import Bool, String
 
+from courier_memory.matcher import resolve
+from courier_memory.uk_text import normalize, stem_key
+from robot_approach.goals import Grid, pick_object_goal
+from robot_approach.object_search import ObjectSearch, order_places
 from robot_approach.task_monitor import TaskMonitor, TERMINAL
 from robot_msgs.msg import (ComeHereIntent, FastStop, GroundingStatus,
                             TaskEvent, TaskGoal, TaskRequest, TaskStatus)
-from robot_msgs.srv import GetLocation, MotionControl, TaskControl
+from robot_msgs.srv import (GetLocation, ListLocations, MotionControl, QueryObjects,
+                            TaskControl)
 
 # Object class -> the Ukrainian name a taught point would carry (memory fallback).
 OBJECT_NAMES = {'table': 'стіл', 'chair': 'стілець', 'sofa': 'диван', 'armchair': 'крісло'}
+
+OBJECT_MODES = ('memory', 'rgbd', 'rgb_lidar', 'oracle')
+# "the chair in the kitchen": instances this close to the taught place count.
+QUALIFIER_RADIUS_M = 2.5
+# Of several instances, only those with at least this share of the strongest
+# evidence compete on distance (a one-frame ghost must not win by being near).
+EVIDENCE_SHARE = 0.5
+SEARCH_POLL_S = 1.0
+# After a search leg the camera stands still this long before the memory is
+# asked: two or three detector frames from a stationary viewpoint.
+SEARCH_DWELL_S = 1.2
+PLACES_REFRESH_S = 5.0
 
 LATCHED = QoSProfile(depth=1, reliability=QoSReliabilityPolicy.RELIABLE,
                     durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
@@ -73,6 +99,22 @@ class ApproachManager(Node):
         self.locations = self.create_client(GetLocation, '/locations/get',
                                             callback_group=self.client_group)
         self.target_label = ''
+        self.declare_parameter('object_mode', 'rgbd')
+        if self.object_mode() not in OBJECT_MODES:
+            raise ValueError('object_mode must be one of %s' % (OBJECT_MODES,))
+        self.add_on_set_parameters_callback(self.on_parameters)
+        self.objects = self.create_client(QueryObjects, '/objects/query',
+                                          callback_group=self.client_group)
+        self.location_names = self.create_client(ListLocations, '/locations/list',
+                                                 callback_group=self.client_group)
+        self.places = {}
+        self.places_inflight = False
+        self.search = None
+        self.search_key = None
+        self.poll_inflight = False
+        self.costmap = None
+        self.create_subscription(OccupancyGrid, '/global_costmap/costmap', self.on_costmap,
+                                 LATCHED)
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.status_pub = self.create_publisher(TaskStatus, '/task/status', LATCHED)
         self.events_pub = self.create_publisher(TaskEvent, '/task/events', 30)
@@ -93,6 +135,8 @@ class ApproachManager(Node):
         # active while /clock is paused. Navigation budgets still use sim time.
         self.wall_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(0.1, self.tick, clock=self.wall_clock)
+        self.create_timer(SEARCH_POLL_S, self.poll_search, clock=self.wall_clock)
+        self.create_timer(PLACES_REFRESH_S, self.refresh_places, clock=self.wall_clock)
         self.last_status_wall = 0.0
         self.publish_status()
         self.get_logger().info('correlated task manager ready')
@@ -171,25 +215,41 @@ class ApproachManager(Node):
 
     def locate_named(self, request, task_id, attempt_id):
         """Named target -> pose from location memory, then the normal lifecycle."""
-        name = request.target
+        if request.kind == 'find_object' and self.object_mode() != 'memory':
+            self.locate_object(request, task_id, attempt_id)
+            return
+        names = [request.target]
         if request.kind == 'find_object':
-            name = OBJECT_NAMES.get(request.target, request.target)
+            # Baseline: an object is only a taught point. «Стілець на кухні»
+            # first tries a point taught under that phrase, then «стілець».
+            base = OBJECT_NAMES.get(request.target, request.target)
+            names = [base]
+            if request.qualifier.strip():
+                names.insert(0, '%s %s' % (base, request.qualifier.strip()))
         if not self.locations.service_is_ready():
             self.monitor.grounding_failed(task_id, attempt_id, 'location_memory_unavailable')
             return
-        future = self.locations.call_async(GetLocation.Request(name=name))
+        self.lookup_location(names, task_id, attempt_id, request.kind)
+
+    def lookup_location(self, names, task_id, attempt_id, kind):
+        future = self.locations.call_async(GetLocation.Request(name=names[0]))
         future.add_done_callback(
-            lambda f, t=task_id, a=attempt_id, k=request.kind, n=name:
+            lambda f, t=task_id, a=attempt_id, k=kind, n=names:
             self.on_location(f, t, a, k, n))
 
-    def on_location(self, future, task_id, attempt_id, kind, name):
+    def on_location(self, future, task_id, attempt_id, kind, names):
         self.synchronize()
+        name = names[0]
         try:
             result = future.result()
         except Exception as exc:  # noqa: BLE001
             result, detail = None, str(exc)
         else:
             detail = ''
+        if (result is not None and not result.found and len(names) > 1
+                and self.monitor.matches(task_id, attempt_id)):
+            self.lookup_location(names[1:], task_id, attempt_id, kind)
+            return
         if result is None or not result.found:
             reason = 'unknown_location' if kind == 'go_to_location' else 'object_not_found'
             self.monitor.grounding_failed(task_id, attempt_id, reason, detail or name)
@@ -201,6 +261,223 @@ class ApproachManager(Node):
             self.monitor.target(task_id, attempt_id, pose, 'location')
         self.flush()
 
+    # -- objects ------------------------------------------------------------------
+
+    def object_mode(self):
+        return self.get_parameter('object_mode').value
+
+    def on_parameters(self, params):
+        for param in params:
+            if param.name == 'object_mode' and param.value not in OBJECT_MODES:
+                return SetParametersResult(successful=False,
+                                           reason='object_mode: one of %s' % (OBJECT_MODES,))
+        return SetParametersResult(successful=True)
+
+    def on_costmap(self, msg):
+        info = msg.info
+        self.costmap = Grid(msg.data, info.width, info.height, info.resolution,
+                            info.origin.position.x, info.origin.position.y)
+
+    def robot_pose(self):
+        try:
+            tf = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+        except tf2_ros.TransformException:
+            return None
+        t, q = tf.transform.translation, tf.transform.rotation
+        return (t.x, t.y, math.atan2(2.0 * (q.w * q.z + q.x * q.y),
+                                     1.0 - 2.0 * (q.y * q.y + q.z * q.z)))
+
+    def pose_msg(self, x, y, yaw):
+        goal = PoseStamped()
+        goal.header.frame_id = 'map'
+        goal.header.stamp = self.get_clock().now().to_msg()
+        goal.pose.position.x, goal.pose.position.y = float(x), float(y)
+        goal.pose.orientation.z = math.sin(yaw / 2.0)
+        goal.pose.orientation.w = math.cos(yaw / 2.0)
+        return goal
+
+    def refresh_places(self):
+        """Taught places with poses, for search viewpoints and «на кухні»."""
+        if self.places_inflight or not self.location_names.service_is_ready() \
+                or not self.locations.service_is_ready():
+            return
+        self.places_inflight = True
+        future = self.location_names.call_async(ListLocations.Request())
+        future.add_done_callback(self.on_place_names)
+
+    def on_place_names(self, future):
+        try:
+            names = list(future.result().names)
+        except Exception:  # noqa: BLE001
+            self.places_inflight = False
+            return
+        for stale in set(self.places) - set(names):
+            self.places.pop(stale, None)
+        pending = set(names)
+        if not pending:
+            self.places_inflight = False
+        for name in names:
+            f = self.locations.call_async(GetLocation.Request(name=name))
+            f.add_done_callback(lambda f, n=name: self.on_place_pose(f, n, pending))
+
+    def on_place_pose(self, future, name, pending):
+        pending.discard(name)
+        if not pending:
+            self.places_inflight = False
+        try:
+            result = future.result()
+        except Exception:  # noqa: BLE001
+            return
+        if not result.found or result.stale:
+            self.places.pop(name, None)
+            return
+        p = result.pose.pose
+        yaw = math.atan2(2.0 * (p.orientation.w * p.orientation.z),
+                         1.0 - 2.0 * (p.orientation.z * p.orientation.z))
+        self.places[name] = (name, p.position.x, p.position.y, yaw)
+
+    def place_matching(self, phrase):
+        """Taught place named anywhere in a phrase («стілець на кухні» -> кухня)."""
+        if not phrase or not self.places:
+            return None
+        entries = [(name, stem_key(name)) for name in self.places]
+        words = normalize(phrase).split()
+        spans = [' '.join(words[i:j]) for i in range(len(words))
+                 for j in range(len(words), i, -1)]
+        for span in spans:
+            name, _score = resolve(span, entries)
+            if name is not None:
+                return self.places[name]
+        return None
+
+    def choose_object(self, objects, region, robot_xy):
+        """The instance to approach, or None to keep searching."""
+        candidates = list(objects)
+        if region is not None:
+            candidates = [o for o in candidates
+                          if math.hypot(o.centroid.x - region[1], o.centroid.y - region[2])
+                          <= QUALIFIER_RADIUS_M]
+        if not candidates:
+            return None
+        best = max(o.score for o in candidates)
+        strong = [o for o in candidates if o.score >= EVIDENCE_SHARE * best]
+        return min(strong, key=lambda o: math.hypot(o.centroid.x - robot_xy[0],
+                                                    o.centroid.y - robot_xy[1]))
+
+    def locate_object(self, request, task_id, attempt_id):
+        if not self.objects.service_is_ready():
+            self.monitor.grounding_failed(task_id, attempt_id, 'object_perception_unavailable')
+            return
+        if self.search_key != (task_id, attempt_id):
+            self.search_key = (task_id, attempt_id)
+            self.search = None
+        if self.search is not None and self.search.legs > 0:
+            # Between search legs: let the detector look from a standing camera.
+            timer = []
+
+            def fire():
+                timer[0].cancel()
+                self.destroy_timer(timer[0])
+                self.query_objects(request, task_id, attempt_id)
+
+            timer.append(self.create_timer(SEARCH_DWELL_S, fire, clock=self.wall_clock))
+            return
+        self.query_objects(request, task_id, attempt_id)
+
+    def query_objects(self, request, task_id, attempt_id):
+        if not self.monitor.matches(task_id, attempt_id) or self.monitor.state != 'LOCATING':
+            return
+        future = self.objects.call_async(QueryObjects.Request(category=request.target,
+                                                              mode=self.object_mode()))
+        future.add_done_callback(
+            lambda f, r=request, t=task_id, a=attempt_id: self.on_objects(f, r, t, a))
+
+    def on_objects(self, future, request, task_id, attempt_id):
+        self.synchronize()
+        try:
+            result = future.result()
+        except Exception as exc:  # noqa: BLE001
+            result, detail = None, str(exc)
+        else:
+            detail = result.detail if result is not None else ''
+        if result is None or not result.ok:
+            self.monitor.grounding_failed(task_id, attempt_id,
+                                          'object_perception_unavailable', detail)
+            self.flush()
+            return
+        robot = self.robot_pose()
+        if robot is None:
+            self.monitor.grounding_failed(task_id, attempt_id, 'position_unavailable')
+            self.flush()
+            return
+        region = self.place_matching(request.qualifier)
+        chosen = self.choose_object(result.objects, region, robot[:2])
+        if chosen is not None:
+            polygon = [(p.x, p.y) for p in chosen.footprint] or \
+                [(chosen.centroid.x, chosen.centroid.y)]
+            goal = pick_object_goal(polygon, robot[:2], self.costmap)
+            info = json.dumps({'object': chosen.id, 'source': chosen.source,
+                               'score': round(chosen.score, 2),
+                               'centroid': [round(chosen.centroid.x, 2),
+                                            round(chosen.centroid.y, 2)]})
+            if goal is None:
+                self.monitor.grounding_failed(task_id, attempt_id, 'object_goal_blocked', info)
+            else:
+                self.get_logger().info('object %s -> goal %.2f %.2f' % (info, goal[0], goal[1]))
+                self.monitor.target(task_id, attempt_id, self.pose_msg(*goal[:3]), 'object')
+            self.flush()
+            return
+        if self.search is None:
+            preferred = OBJECT_NAMES.get(request.target)
+            places = order_places(list(self.places.values()), robot[:2],
+                                  preferred if preferred in self.places else None)
+            if region is not None:
+                places = [region] + [p for p in places if p[0] != region[0]]
+            self.search = ObjectSearch(places)
+        leg = self.search.next_leg(robot)
+        if leg is None:
+            self.monitor.grounding_failed(task_id, attempt_id, 'object_not_found',
+                                          json.dumps({'visited': self.search.visited},
+                                                     ensure_ascii=False))
+        else:
+            kind, (x, y, yaw), name = leg
+            self.get_logger().info('search leg %d: %s %s' % (self.search.legs, kind, name or ''))
+            self.monitor.target(task_id, attempt_id, self.pose_msg(x, y, yaw), 'search')
+        self.flush()
+
+    def poll_search(self):
+        """During a search leg: stop as soon as the memory knows the object."""
+        m = self.monitor
+        if (self.poll_inflight or m.nav_mode != 'search'
+                or m.state not in {'NAVIGATING', 'RECOVERING'}
+                or not isinstance(m.payload, TaskRequest)
+                or not self.objects.service_is_ready()):
+            return
+        request = m.payload
+        self.poll_inflight = True
+        future = self.objects.call_async(QueryObjects.Request(category=request.target,
+                                                              mode=self.object_mode()))
+        key = (m.task_id, m.attempt_id, m.nav_serial)
+        future.add_done_callback(lambda f, r=request, k=key: self.on_poll(f, r, k))
+
+    def on_poll(self, future, request, key):
+        self.poll_inflight = False
+        m = self.monitor
+        if (m.task_id, m.attempt_id, m.nav_serial) != key:
+            return
+        try:
+            result = future.result()
+        except Exception:  # noqa: BLE001
+            return
+        robot = self.robot_pose()
+        if result is None or not result.ok or robot is None:
+            return
+        region = self.place_matching(request.qualifier)
+        if self.choose_object(result.objects, region, robot[:2]) is not None:
+            self.synchronize()
+            if m.relocate('object_seen'):
+                self.flush()
+
     def on_intent(self, msg):
         self.synchronize()
         if self.pending_manual:
@@ -208,6 +485,8 @@ class ApproachManager(Node):
         if isinstance(msg, TaskRequest):
             self.target_label = msg.target if msg.kind == 'go_to_location' else \
                 OBJECT_NAMES.get(msg.target, msg.target)
+            if msg.kind == 'find_object' and msg.qualifier.strip():
+                self.target_label += ' (%s)' % msg.qualifier.strip()
         else:
             self.target_label = 'мовець'
         if self.motion_mode == 'MANUAL' and not self.monitor.busy:

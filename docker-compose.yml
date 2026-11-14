@@ -24,3 +24,4 @@ services:
     command: >-
       ros2 launch medbot_bringup bringup_sim.launch.py headless:=true
       speech_mode:=${SPEECH_MODE:-text} intent_mode:=${INTENT_MODE:-auto}
+      object_mode:=${OBJECT_MODE:-rgbd}
