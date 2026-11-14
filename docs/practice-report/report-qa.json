@@ -1,0 +1,62 @@
+{
+  "output": "/Users/dimonchik/project/master-project/robot-listener/docs/ІК-52мп_ВащенкоДВ_Звіт_з_практики_v2.docx",
+  "sha256": "7e0eff630335f565a3096642eb981e6f0cbeafafcd552cb7cfb48d19190e0076",
+  "pages": 50,
+  "figures": 4,
+  "tables": 9,
+  "references": 22,
+  "formula_count": 5,
+  "toc_verified": true,
+  "original_report_unchanged": true,
+  "template_source_unchanged": true,
+  "preserve_only_parts_verified": 8,
+  "chapter_end_fill": {
+    "5": 0.817,
+    "9": 0.889,
+    "17": 0.992,
+    "25": 0.978,
+    "32": 0.85,
+    "38": 0.817,
+    "45": 0.908,
+    "46": 0.908,
+    "47": 0.978,
+    "50": 0.651
+  },
+  "potential_bounds_overflow_pages": [],
+  "render_directory": "/private/tmp/practice-report-v2/render-7",
+  "date": "2026-10-15",
+  "version": "v2",
+  "changed_pages_for_final_visual_review": [
+    6,
+    26,
+    27,
+    30,
+    34,
+    35,
+    41
+  ],
+  "all_pages_visual_review": "PASS: all 50 pages visually reviewed in render-4; final changed pages 6,26,27,30,34,35,41 reviewed individually in render-7. The other 43 final page images are byte-identical to the reviewed render-4 pages.",
+  "visual_checks": [
+    "No clipped or overlapping text, tables or figures",
+    "All table captions and figure captions stay with the corresponding object",
+    "Every heading has at least two following text lines",
+    "Table 2.1 fits entirely on page 17",
+    "Every chapter final page is at least half full",
+    "Architecture and state diagrams preserve manager-only navigation ownership"
+  ],
+  "content_scope": "Present-tense architecture, implementation description, demonstration scenarios and simulation comparison methodology. No fabricated measured outcomes. Code validation is not presented as empirical effectiveness research.",
+  "format_note": "TNR14, line spacing 1.5, body margins 25/10/20/20 mm, ordinary paragraph spacing 0/0; supplied title-template formatting retained. The 12.5 mm first-line indent is the recorded practical interpretation of five characters. Body prose is within 30 lines per page; vertically centred table cells can have staggered baselines, including page 17.",
+  "standard_checklist": "format-checklist.json: 66 recorded rules; applicable typography, paragraph, heading, pagination, table, formula, figure, reference and layout requirements checked. Rules governing absent lists, notes, appendices, continued figures/tables and direct quotations have no corresponding objects.",
+  "preserved_original_sha256": "519ff9b9c31f16127b1012217deb1634c4565f8cbd6aa3396fa60cca3d2c5794",
+  "reproducibility": {
+    "document_builder": "build_report.py",
+    "figure_builder": "draw_figures.py",
+    "audit_script": "audit_report.py",
+    "content": "report-content.json",
+    "source_keys": "report-source-content.json",
+    "reference_records": "report-reference-records.json",
+    "page_map": "report-page-map.json",
+    "layout": "report-layout.json"
+  },
+  "validation_limit": "Programmatic DOCX checks and full visual review support the formatting assessment; no claim of formal third-party standards certification is made."
+}

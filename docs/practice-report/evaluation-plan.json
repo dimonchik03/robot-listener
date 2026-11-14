@@ -1,0 +1,156 @@
+{
+  "metrics": [
+    {
+      "id": "task_success",
+      "unit": "%",
+      "definition": "Successful correct-target missions within fixed timeout and positional tolerance without collisions / all valid assigned trials; refusals and timeouts stay in denominator."
+    },
+    {
+      "id": "completion_time",
+      "unit": "s",
+      "definition": "End of first utterance to stable arrival at correct target, including clarification; median and p95 for successes, failures/timeouts separately. Keep wall time and simulation time distinct."
+    },
+    {
+      "id": "command_accuracy",
+      "unit": "%",
+      "definition": "Correct intent and all required parameters / all command test utterances; separate false activation rate for non-command speech."
+    },
+    {
+      "id": "response_latency",
+      "unit": "s",
+      "definition": "End of utterance to validated command; separately command-to-goal acceptance and first motion. Real monotonic clock for remote ASR/LLM."
+    },
+    {
+      "id": "speaker_position_error",
+      "unit": "m",
+      "definition": "Euclidean estimated speaker position minus simulator ground truth in same coordinate frame; report coverage/rejections alongside accepted estimates."
+    },
+    {
+      "id": "bearing_error",
+      "unit": "degrees",
+      "definition": "Minimal absolute circular angle difference from reference; median/p95 plus rejection rate."
+    },
+    {
+      "id": "path_efficiency",
+      "unit": "ratio",
+      "definition": "Ground-truth travelled length divided by reference traversable path for same map/footprint/target region; not proof of global optimality. Optionally SPL across all trials."
+    },
+    {
+      "id": "visual_target_selection",
+      "unit": "%",
+      "definition": "Correct target object instance selected / all object-reference episodes; count false targets and unresolved ambiguity separately."
+    },
+    {
+      "id": "object_search_time",
+      "unit": "s",
+      "definition": "End of object-search request to confirmed valid object target; fixed search area and timeout; unsuccessful searches reported."
+    },
+    {
+      "id": "word_error_rate",
+      "unit": "ratio or %",
+      "definition": "(Substitutions+deletions+insertions)/reference word count over actual recorded audio; common normalization. Mock text cannot evaluate this."
+    },
+    {
+      "id": "clarification_count",
+      "unit": "count/episode",
+      "definition": "All repeated user utterances and system clarification requests, including unsuccessful episodes."
+    },
+    {
+      "id": "status_message_correctness",
+      "unit": "%",
+      "definition": "Correct state/episode/goal statements divided by all messages; independently checked against task log."
+    },
+    {
+      "id": "speech_coverage",
+      "unit": "%",
+      "definition": "Events actually voiced / all eligible required events; text fallback separate; denominator nonzero."
+    },
+    {
+      "id": "speech_latency",
+      "unit": "s",
+      "definition": "Confirmed event to browser actual playback start, same monotonic time domain; failed playback separate."
+    },
+    {
+      "id": "duplicate_notifications",
+      "unit": "count/episode",
+      "definition": "Repeated delivery of same event, correlated by IDs."
+    },
+    {
+      "id": "fault_detection_latency",
+      "unit": "s",
+      "definition": "Injected fault to monitor event in explicitly identified time domain."
+    }
+  ],
+  "experiments": {
+    "status": "planned; not executed",
+    "common_controls": [
+      "same maps",
+      "same start/goal regions",
+      "same obstacle layout",
+      "same Nav2 planner/controller and limits",
+      "same utterances/audio",
+      "paired random seeds",
+      "same timeouts and success definitions",
+      "same compute/network logging"
+    ],
+    "language_comparison": [
+      "WhisperX + fixed command grammar",
+      "same WhisperX + LLM structured parsing and validation"
+    ],
+    "acoustic_comparison": [
+      "Single bearing and single lidar scan",
+      "Utterance aggregation and multiframe lidar; visual confirmation disabled in main comparison"
+    ],
+    "object_comparison": [
+      "RGB + lidar metric grounding",
+      "Same detector and scenes + RGB-D metric grounding"
+    ],
+    "reporting": [
+      "Success proportion with confidence interval",
+      "Median and p95 timing, successes and failures explicitly separated",
+      "Paired comparisons and enough repeated trials chosen before testing",
+      "Do not remove failed runs to make averages look better"
+    ],
+    "future_figures": [
+      "success vs distance/noise",
+      "completion time by variant",
+      "intent accuracy fixed grammar vs LLM",
+      "position error with and without visual confirmation",
+      "path efficiency",
+      "object search time and target accuracy",
+      "spoken feedback latency",
+      "voice event coverage and failure rates",
+      "monitor fault detection time"
+    ],
+    "sources": [
+      {
+        "title": "On Evaluation of Embodied Navigation Agents",
+        "url": "https://arxiv.org/abs/1807.06757"
+      },
+      {
+        "title": "Nav2 Jazzy NavigateToPose action",
+        "url": "https://github.com/ros-navigation/navigation2/blob/jazzy/nav2_msgs/action/NavigateToPose.action"
+      },
+      {
+        "title": "WER reference implementation",
+        "url": "https://github.com/huggingface/evaluate/blob/main/metrics/wer/wer.py"
+      },
+      {
+        "title": "OpenAI structured model outputs",
+        "url": "https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses"
+      },
+      {
+        "title": "OpenAI image analysis limitations",
+        "url": "https://developers.openai.com/api/docs/guides/images-vision"
+      },
+      {
+        "title": "Example WhisperX deployment (not user confirmed selection)",
+        "url": "https://replicate.com/awerks/whisperx"
+      }
+    ],
+    "monitoring_comparison": [
+      "Paired injected faults with monitor disabled/enabled, baseline Nav2 checks and stop unchanged",
+      "Identical event replay with text-only versus actual voice playback; no claim of navigation improvement from speech alone"
+    ]
+  }
+}

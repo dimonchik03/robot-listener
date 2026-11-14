@@ -1,0 +1,251 @@
+{
+  "updated": "2026-10-15",
+  "purpose": "Persistent source-of-truth for preparing the practice report; this is a working specification, not the report.",
+  "language": "uk",
+  "authoritative_thesis_title": "Інформаційна система мобільного робота-кур’єра з голосовою взаємодією та акустичним наведенням на мовця",
+  "title_precedence": "New user title supersedes older thesis titles and ego-noise/medicine-specific scope in repository planning documents.",
+  "sources": {
+    "title_template": {
+      "path": "/Users/dimonchik/Downloads/Титульний аркуш звіту з практики.docx",
+      "sha256": "73e2270ef726cc04efa83cceaf78ced48741c37bea2ce55e91814313ce113e67"
+    },
+    "department_standard": {
+      "path": "/Users/dimonchik/Downloads/Стандарт ІСТ Оформлення документів.pdf",
+      "sha256": "707e8a85067bb21ad326a230abc3cd04b98f6a4dc79bf8f6e7d8e40ac6e47d55"
+    },
+    "style_example": {
+      "path": "/Users/dimonchik/Downloads/Telegram Desktop/зразок_звіту_з_практики.docx",
+      "sha256": "cf9d5a34f0bd785dc4df52f2448f3eae06c1d1a33b643c5a15779668889dfcb2"
+    },
+    "diary": {
+      "path": "/Users/dimonchik/project/master-project/robot-listener/docs/ІК-52мп_ВащенкоДВ.docx",
+      "sha256": "daf12e0cff3f587ffd39c05a05ea63cd95f7be36f30e8ae0492068de293b3ec0"
+    }
+  },
+  "source_roles": {
+    "department_standard": "Mandatory formatting rules adopted by user; full 26-page review completed.",
+    "title_template": "Authoritative title-page layout.",
+    "style_example": "Structure and manner of presentation only; never copy topic-specific material or treat sample defects as requirements.",
+    "diary": "Practice chronology and personal/enterprise details; entries are not independent experimental evidence."
+  },
+  "student": {
+    "name": "Ващенко Дмитро Володимирович",
+    "short_name": "Ващенко Д. В.",
+    "group": "ІК-52мп",
+    "course": 2,
+    "company": "ТОВ «Сейлзап»",
+    "city": "Чернівці",
+    "start": "2026-08-25",
+    "end": "2026-10-19",
+    "university_supervisor": "Хмелюк М. С.",
+    "enterprise_supervisor": "Мочалов Д. Ю.",
+    "faculty": "Факультет інформатики та обчислювальної техніки",
+    "department_for_report": "Кафедра інформаційних систем та технологій",
+    "department_note": "Diary uses old department name; report uses provided title template department."
+  },
+  "mandatory_user_requirements": {
+    "minimum_pages": 30,
+    "font": "Times New Roman",
+    "font_size_pt": 14,
+    "line_spacing": 1.5,
+    "content": [
+      "Provided title page",
+      "Table of contents",
+      "Provisional dissertation table of contents",
+      "Review of existing solutions",
+      "System design",
+      "Methods, algorithms and tools",
+      "Own implementation with accurate current status",
+      "List of graphical materials"
+    ],
+    "per_step_compliance_check": true,
+    "final_render_all_pages": true
+  },
+  "format_decisions": {
+    "main_body_margins_mm": {
+      "left": 25,
+      "right": 10,
+      "top": 20,
+      "bottom": 20
+    },
+    "title_template_margins_mm": {
+      "left": 30,
+      "right": 15,
+      "top": 20,
+      "bottom": 20
+    },
+    "title_body_separate_sections": true,
+    "frames": false,
+    "frame_interpretation": "Practice report treated as a work, consistent with supplied template and sample; standard explicitly assigns frames to course projects/bachelor projects.",
+    "body_paragraph_spacing_pt": {
+      "before": 0,
+      "after": 0
+    },
+    "first_line_indent_rule": "five characters; no explicit centimetre equivalent in standard",
+    "first_line_indent_provisional_cm": 1.25,
+    "first_line_indent_status": "Implementation choice, not a literal standard value; verify against supplied samples.",
+    "page_number": "Arabic, top right, no trailing dot; title counted but hidden; visible from contents.",
+    "budget": "Aim 32–38 substantive pages with no filler; do not rely on appendices or blank pages to meet 30.",
+    "standard_overrides_generic_document_skill": true,
+    "sample_is_not_compliance_authority": true
+  },
+  "current_user_decisions": {
+    "stt": "WhisperX via Replicate",
+    "stt_exact_deployment_and_version": null,
+    "llm_user_name": "ChatGPT",
+    "llm_technical_plan": "OpenAI API with structured intent/parameters; specific model not yet selected",
+    "llm_exact_model": null,
+    "camera_requested": true,
+    "camera_desired_role": "Recognize surrounding objects and support conversational search/navigation.",
+    "camera_hardware": "No physical hardware required; choose simulated sensor type.",
+    "experimental_results": "User explicitly states there are no research measurements/results yet.",
+    "comparison_plan": "Future baseline versus improved system, tables and charts after measurement.",
+    "crm": "User previously rejected CRM as the report focus; planned diary CRM item not independently completed/verified.",
+    "physical_robot": false,
+    "demonstration": "Gazebo simulation only",
+    "external_stt_llm_implementation": "User confirms implementation exists separately; access will be provided later for robot integration.",
+    "writing_mode": "User requests final-style present tense describing the target system while remaining integration is completed over the coming month.",
+    "camera_sensor_choice": "Simulated RGB-D camera; chosen for semantic object localization with metric depth; no physical camera purchase.",
+    "cloud_services": "Replicate STT and OpenAI API permitted; remove inherited offline-only claims. Include network and inference delay in future latency measurements."
+  },
+  "goal_proposal": "Метою роботи є підвищення ефективності виконання кур’єрських завдань мобільним роботом у приміщенні за рахунок інтеграції голосового керування на основі моделей перетворення мовлення на текст і великих мовних моделей, акустичного наведення на мовця та візуального визначення цільових об’єктів.",
+  "goal_operationalization": "Evaluate task success, completion time and correct target selection; improvement is a hypothesis, not a pre-established result. LLM/camera may trade added latency for improved success.",
+  "camera_proposal": {
+    "core": [
+      "Recognize a small fixed set of navigation landmarks such as table, chair, container.",
+      "Resolve commands such as «Знайди стіл» and «Під’їдь до столу».",
+      "Associate visual candidates with map/lidar geometry and generate a reachable standoff pose.",
+      "Use visual person confirmation in acoustic sector for «до мене»."
+    ],
+    "geometry": "Calibrated RGB-D intrinsics/extrinsics and valid depth provide object metric coordinates in map; reject invalid/occluded depth and outliers. Choose reachable standoff pose, not object center. RGB-only + 2D lidar is comparison/fallback, not selected default.",
+    "ambiguity": "Ask clarification if multiple similar objects; detecting a person does not establish active speaker identity.",
+    "scope": "No manipulator or automatic object grasping implied. No facial recognition required.",
+    "simulation_limit": "Current person model is simple cylinders/box. Ground-truth objects used as fake detections only validate a modeled sensor, not visual recognition quality.",
+    "selected_sensor": "Gazebo RGB-D; RGB supports object class/instance recognition, depth supports back-projection into metric coordinates; retain lidar for map and obstacle avoidance.",
+    "official_sources": [
+      "https://github.com/gazebosim/gz-sim/blob/gz-sim8/examples/worlds/sensors_demo.sdf",
+      "https://gazebosim.org/docs/harmonic/ros_installation/",
+      "https://github.com/gazebosim/ros_gz/blob/jazzy/ros_gz_bridge/README.md"
+    ],
+    "compatibility": "Official Harmonic RGB-D example and Jazzy bridge support verified; specific project integration not executed. Current scene already enables Sensors/ogre2; software rendering speed must be measured."
+  },
+  "repository_read_only_audit": {
+    "implemented_code": [
+      "ROS2 Jazzy / Gazebo simulation",
+      "SLAM and Nav2 navigation",
+      "Lidar and IMU models",
+      "Mock DoA with controllable noise and ground truth",
+      "Utterance DoA aggregation with stationary gate",
+      "Acoustic direction to lidar cluster association",
+      "Approach manager with retry/clarification states",
+      "Named location memory",
+      "Regex intent parsing"
+    ],
+    "not_present": [
+      "Real WhisperX integration",
+      "LLM integration",
+      "Camera and visual perception",
+      "Full courier mission lifecycle",
+      "Independent experimental event logger"
+    ],
+    "tests_not_run_this_turn": true,
+    "historic_test_document": "docs/test-cases.md has 2026-09-02 claims of 28 unit and 11 system tests; not new comparative data or STT/LLM performance.",
+    "unknown": "Exact external module interfaces and access path; existence confirmed by user, integration with robot still pending."
+  },
+  "report_scope_now": {
+    "finished_experiments_required_by_provided_standard": false,
+    "sample_has_measured_comparative_results": false,
+    "basis": "Standard regulates presentation; explicit practice instructions list overview/design/methods/implementation/graphics. Sample names metrics but gives no values. Future dissertation improvement claims need actual evaluation.",
+    "include_now": [
+      "System architecture and component behavior in present tense",
+      "Own existing implementation and design of remaining integration",
+      "Comparative literature and design tables",
+      "Measurement criteria and evaluation protocol without invented measured values",
+      "Architecture/flow diagrams",
+      "Simulation demonstration scenarios"
+    ],
+    "do_not_claim": [
+      "Completed quantitative comparison",
+      "Invented improvement percentages",
+      "Mocks prove real ASR/LLM accuracy",
+      "All proposed camera functions already implemented",
+      "Scientific novelty or guaranteed physical stop latency without evidence"
+    ],
+    "narrative_rule": "Describe system architecture and component behavior in present tense. Keep implementation/evidence tracking in working files, not as repetitive disclaimers in report. Do not fabricate completed tests, measured values or achieved percentage improvements."
+  },
+  "proposed_report_outline": [
+    "Титульний аркуш",
+    "ЗМІСТ",
+    "ПЕРЕЛІК СКОРОЧЕНЬ (за потреби)",
+    "ВСТУП",
+    "1 ПОСТАНОВКА ЗАВДАННЯ ТА ОРІЄНТОВНИЙ ЗМІСТ МАГІСТЕРСЬКОЇ ДИСЕРТАЦІЇ",
+    "2 ОГЛЯД ІСНУЮЧИХ РІШЕНЬ",
+    "3 МЕТОДИ, АЛГОРИТМИ ТА ЗАСОБИ РОЗРОБЛЕННЯ",
+    "4 ПРОЄКТУВАННЯ ІНФОРМАЦІЙНОЇ СИСТЕМИ",
+    "5 ВЛАСНА РЕАЛІЗАЦІЯ ТА ДЕМОНСТРАЦІЙНІ СЦЕНАРІЇ",
+    "6 КРИТЕРІЇ ТА МЕТОДИКА ОЦІНЮВАННЯ",
+    "7 ПЕРЕЛІК ГРАФІЧНОГО МАТЕРІАЛУ",
+    "ВИСНОВКИ",
+    "ПЕРЕЛІК ВИКОРИСТАНИХ ДЖЕРЕЛ",
+    "Додатки (за потреби)"
+  ],
+  "per_stage_review": [
+    "Check content against adopted rules and current user decisions.",
+    "Distinguish implemented code, design proposal and measured outcomes.",
+    "Verify every external technical claim and citation using primary sources.",
+    "Maintain consistent Ukrainian terminology.",
+    "Check heading/caption/formula/reference numbering and TOC.",
+    "Inspect final page layout, row count, paragraph properties, section endings, table breaks and total pages."
+  ],
+  "pending_questions": [],
+  "format_checklist": "docs/practice-report/format-checklist.json",
+  "approved_effectiveness_criteria": "Ефективність оцінюється за успішністю виконання завдань, часом їх виконання, точністю інтерпретації голосових команд і визначення положення цілі, а також оптимальністю маршрутів руху з урахуванням перешкод та обмежень мобільної платформи.",
+  "report_artifact": {
+    "path": "/Users/dimonchik/project/master-project/robot-listener/docs/ІК-52мп_ВащенкоДВ_Звіт_з_практики_v2.docx",
+    "state": "complete",
+    "pages": 50,
+    "figures": 4,
+    "tables": 9,
+    "sources": 22,
+    "created": "2026-10-15",
+    "evaluation_content": "Controlled comparison methodology and proposed metrics; no empirical comparative outcomes claimed.",
+    "toc": "Static hyperlinks with page numbers verified against final 50-page render.",
+    "source_content": "report-content.json",
+    "qa": "report-qa.json",
+    "builder": "build_report.py",
+    "figure_builder": "draw_figures.py",
+    "original_preserved": true
+  },
+  "monitoring_and_voice_feedback": {
+    "purpose": "Grounded execution monitoring and Ukrainian spoken feedback; original title/goal retained.",
+    "single_owner": "Task manager owns state transitions and Nav2 goals.",
+    "interfaces": [
+      "TaskStatus",
+      "TaskEvent",
+      "TaskControl"
+    ],
+    "correlation": "Episode and Nav2 goal identifiers; stale events rejected; speech deduplicated.",
+    "speech": "Local Piper uk_UA-ukrainian_tts-medium, actual browser playback, textual fallback, voice-input gate.",
+    "timeouts": "60 s simulation time per navigation attempt; 180 s accumulated active execution (target acquisition + navigation, excluding user wait); 30 s wall monotonic user-response wait; motion heartbeat lease 0.5 s wall time.",
+    "recovery": "One bounded Nav2 retry.",
+    "logging": "JSONL includes task/monitor events and actual playback states.",
+    "measurement_status": "Parent confirmed build, simulated smoke validation and actual browser speech acknowledgements on 15.10.2026. These implementation checks are distinct from scientific comparative effectiveness experiments; no measured effectiveness outcomes are asserted in the report.",
+    "navigation_recovery": "One root RecoveryNode with number_of_retries=1; Wait 2 s then replan; no nested retries.",
+    "ownership": "Manager is the single Nav2 owner and publishes confirmed TaskEvent/TaskStatus; monitor is an internal pure component.",
+    "voice": "Piper uk_UA-ukrainian_tts-medium, speaker 0, local synthesis in Docker; browser plays WAV and reports actual playback.",
+    "implementation_confirmation": "Parent confirmed configuration and ownership on 15.10.2026; no comparative measured outcomes claimed.",
+    "timing_metrics": "Accumulate active execution in simulation time, including target acquisition; record actual motion duration separately from fresh odometry and user-response waiting in wall monotonic time. Browser playback acknowledgement uses backend monotonic arrival times; it does not prove human perception."
+  },
+  "report_artifact_previous": {
+    "path": "/Users/dimonchik/project/master-project/robot-listener/docs/ІК-52мп_ВащенкоДВ_Звіт_з_практики.docx",
+    "pages": 45,
+    "figures": 4,
+    "tables": 7,
+    "sources": 19,
+    "created": "2026-10-15",
+    "evaluation_content": "Controlled comparison methodology; actual measurements are not yet supplied.",
+    "toc": "Static hyperlinks with page numbers verified against final render.",
+    "source_content": "report-content.json",
+    "qa": "report-qa.json"
+  }
+}

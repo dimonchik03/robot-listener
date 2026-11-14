@@ -1,0 +1,146 @@
+{
+  "configById": {
+    "3D!medbot": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 9,
+        "phi": 48,
+        "thetaOffset": 90,
+        "targetOffset": [0.8, 0.6, 0],
+        "target": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-none",
+      "followTf": "map",
+      "scene": { "enableStats": false, "backgroundColor": "#15161a" },
+      "transforms": {
+        "frame:map": { "visible": true },
+        "frame:odom": { "visible": false },
+        "frame:base_footprint": { "visible": false },
+        "frame:base_link": { "visible": true },
+        "frame:lidar_link": { "visible": false },
+        "frame:imu_link": { "visible": false },
+        "frame:mic_array_frame": { "visible": true },
+        "frame:gt_world": { "visible": false }
+      },
+      "topics": {
+        "/map": { "visible": true, "colorMode": "map", "alpha": 0.9 },
+        "/scan": {
+          "visible": true,
+          "colorMode": "flat",
+          "flatColor": "#ff3b3b",
+          "pointSize": 5,
+          "pointShape": "circle",
+          "decayTime": 0
+        },
+        "/local_costmap/costmap": { "visible": true, "colorMode": "costmap", "alpha": 0.45 },
+        "/global_costmap/costmap": { "visible": false, "colorMode": "costmap", "alpha": 0.3 },
+        "/plan": { "visible": true, "lineWidth": 0.04, "gradient": ["#ffd60a", "#ffd60a"] },
+        "/local_plan": { "visible": true, "lineWidth": 0.04, "gradient": ["#00e5ff", "#00e5ff"] },
+        "/gt/robot_pose": { "visible": false },
+        "/gt/person_pose": { "visible": false }
+      },
+      "layers": {
+        "urdf-medbot": {
+          "layerId": "foxglove.Urdf",
+          "instanceId": "urdf-medbot",
+          "label": "medbot (URDF)",
+          "visible": true,
+          "sourceType": "topic",
+          "topic": "/robot_description",
+          "framePrefix": "",
+          "displayMode": "auto",
+          "fallbackColor": "#e8e8e8",
+          "order": 1
+        },
+        "grid-map": {
+          "layerId": "foxglove.Grid",
+          "instanceId": "grid-map",
+          "label": "Grid (map)",
+          "visible": true,
+          "frameId": "map",
+          "size": 10,
+          "divisions": 10,
+          "lineWidth": 1,
+          "color": "#3b3c45",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "order": 2
+        }
+      },
+      "publish": {
+        "type": "pose",
+        "poseTopic": "/goal_pose",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26
+      }
+    },
+    "Plot!doa": {
+      "paths": [
+        { "value": "/mock/doa_truth.azimuth_rad", "enabled": true, "timestampMethod": "receiveTime", "label": "true bearing (rad)" },
+        { "value": "/audio/doa_raw.azimuth_rad", "enabled": true, "timestampMethod": "receiveTime", "label": "measured DoA (rad)" },
+        { "value": "/audio/doa_raw.speech_energy", "enabled": true, "timestampMethod": "receiveTime", "label": "speech energy" }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": true,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "followingViewWidth": 20
+    },
+    "RawMessages!transcript": {
+      "topicPath": "/speech/transcript",
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "diffEnabled": false,
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "RawMessages!gt": {
+      "topicPath": "/gt/robot_pose.pose.position",
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "diffEnabled": false,
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "RosOut!log": {
+      "searchTerms": [],
+      "minLogLevel": 2,
+      "nameFilter": {}
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 },
+  "layout": {
+    "direction": "row",
+    "first": "3D!medbot",
+    "second": {
+      "direction": "column",
+      "first": "Plot!doa",
+      "second": {
+        "direction": "column",
+        "first": {
+          "direction": "row",
+          "first": "RawMessages!transcript",
+          "second": "RawMessages!gt",
+          "splitPercentage": 55
+        },
+        "second": "RosOut!log",
+        "splitPercentage": 45
+      },
+      "splitPercentage": 38
+    },
+    "splitPercentage": 66
+  }
+}
