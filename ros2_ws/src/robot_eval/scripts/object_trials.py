@@ -56,14 +56,16 @@ from std_srvs.srv import Trigger
 from medbot_sim import furniture
 from robot_approach.goals import Grid, pick_object_goal
 from robot_eval.metrics import path_length, spl_term
-from robot_eval.objects import (OBJECT_COLLISION_M, OBJECT_POINTS, ROOMS, SCENES, STARTS,
+from robot_eval.objects import (BYSTANDER, BYSTANDER_PARK, OBJECT_COLLISION_M, OBJECT_POINTS,
+                                ROOMS, SCENES, STARTS,
                                 VARIANTS, chosen_instance, closest_to_furniture,
                                 layout_problems, object_reference, object_success,
                                 scene_poses)
 from robot_eval.planning import OccGrid
 from robot_eval.scenarios import trial_order
 from robot_msgs.msg import FastStop, TaskEvent, TaskStatus, Transcript
-from robot_msgs.srv import MockSay, MotionControl, PlaceObject, RememberLocation, TaskControl
+from robot_msgs.srv import (MockSay, MotionControl, PlaceObject, PlacePerson, RememberLocation,
+                            TaskControl)
 
 UTTERANCE_S = 1.2
 USER_REACTION_S = 1.0
@@ -74,6 +76,9 @@ TEACH_EDGE_MIN_M = 0.15
 TEACH_EDGE_MAX_M = 0.48
 TEACH_GOAL_TOL_M = 0.08
 TEACH_GOAL_TOL_RAD = 0.15
+# Restore the default layout before a harness drive only when the robot keeps
+# this much from every default footprint: nothing may spawn onto the robot.
+FREE_RESET_M = 0.35
 NAV_GOAL_TOL_M = 0.12          # medbot_bringup/config/nav2.yaml
 NAV_GOAL_TOL_RAD = 0.22
 START_TOL_XY = 0.30
@@ -179,6 +184,7 @@ class ObjectTrials(Node):
         self.place_client = self.create_client(PlaceObject, '/sim/place_object')
         self.reset_furniture_client = self.create_client(Trigger, '/sim/reset_furniture')
         self.reset_objects_client = self.create_client(Trigger, '/objects/reset')
+        self.person_client = self.create_client(PlacePerson, '/mock/place_person')
         self.manager_params = self.create_client(SetParameters,
                                                  '/approach_manager/set_parameters')
         self.navigator_state = self.create_client(GetState, '/bt_navigator/get_state')
@@ -457,6 +463,31 @@ class ObjectTrials(Node):
         except OSError:
             return 0
 
+    def place_bystander(self, present):
+        name, x, y, yaw = BYSTANDER
+        if not present:
+            x, y = BYSTANDER_PARK
+            yaw = 0.0
+        r = self.call(self.person_client, PlacePerson.Request(
+            name=name, x=float(x), y=float(y), yaw=float(yaw)), 60)
+        if not r.ok:
+            raise RuntimeError('placing the bystander failed: %s' % r.detail)
+
+    def free_robot(self):
+        """Before a harness drive: the previous scene may box the robot in (the
+        oracle parks 0.34 m from a moved armchair, next to the bystander; RPP then
+        refuses to turn). Park the bystander and, when no default furniture
+        footprint is within FREE_RESET_M of the robot, restore the default layout."""
+        self.place_bystander(False)
+        x, y, _yaw = self.gt_pose()
+        clear = all(furniture.signed_distance(x, y, *box) > FREE_RESET_M
+                    for box in ((furniture.instance_footprint(self.layout, n), i['pose'])
+                                for n, i in self.layout['instances'].items()))
+        if clear:
+            self.set_layout({})
+        self.clear_costmaps()
+        self.spin_for(1.0)
+
     def run_trial(self, scene, start_id, repeat, variant):
         sid, target, phrase, moved = scene
         block = '%s|%s|r%d' % (sid, start_id, repeat)
@@ -467,12 +498,15 @@ class ObjectTrials(Node):
                   'moved': {k: list(v) for k, v in moved.items()}, 'skipped': False,
                   'started_utc': datetime.now(timezone.utc).isoformat()}
         self.ensure_idle()
+        self.free_robot()
         sx, sy, syaw = STARTS[start_id]
         if not self.drive_to(self.world_pose_map(sx, sy, syaw)):
             record.update(skipped=True, skip_reason='start_not_reached')
             return record
         poses = scene_poses(self.layout, scene)
         self.set_layout(poses)
+        if not self.args.no_bystander:
+            self.place_bystander(True)
         self.clear_costmaps()
         self.call(self.reset_objects_client, Trigger.Request())
         self.set_object_mode(VARIANTS[variant])
@@ -486,6 +520,7 @@ class ObjectTrials(Node):
         offset = self.offset()
         start_map = self.map_pose()
         robot_gt = self.gt_pose()
+        record['bystander'] = None if self.args.no_bystander else list(BYSTANDER[1:])
         record.update(robot_start_gt=list(robot_gt), robot_start_map=list(start_map),
                       offset=offset.as_list(),
                       furniture_gt={n: list(p) for n, (_fp, p) in boxes_world.items()})
@@ -637,6 +672,8 @@ def main():
     parser.add_argument('--src', default='/ws/src')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--no-bystander', action='store_true',
+                        help='no person in the kitchen door (objects.BYSTANDER)')
     args = parser.parse_args()
 
     variants = [v for v in args.variants.split(',') if v]
@@ -736,6 +773,7 @@ def main():
             node.set_object_mode('rgbd')
             node.ensure_idle()
             node.set_layout({})
+            node.place_bystander(False)
         except Exception as exc:  # noqa: BLE001
             print('could not restore the default layout/mode: %s' % exc, file=sys.stderr)
             exit_code = 1

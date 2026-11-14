@@ -68,6 +68,13 @@ SCENES = (
     ('chair_living_moved', 'chair_2', 'Знайди стілець у вітальні',
      {'chair_2': (-1.3, -0.7, 90.0)}),
 )
+# A person standing just inside the kitchen door, facing the living room: part
+# of every T3 scene. It narrows the door to ~0.7 m, the same for every variant.
+# In the first full series (t3_full1, 2026-11-15) the person model left by
+# `make smoke` stood exactly here for the whole run; the runner now places it
+# explicitly at every episode start and parks it while the harness drives.
+BYSTANDER = ('person', 1.537, -1.800, math.pi)
+BYSTANDER_PARK = (50.0, 50.0)
 # Fixed structure of apartment.sdf (x0, x1, y0, y1), for layout checks.
 STRUCTURE = (
     (-3.05, 3.05, 2.45, 2.55), (-3.05, 3.05, -2.55, -2.45),

@@ -96,3 +96,15 @@ def test_tables_render_with_pairs():
     table = vision_markdown(rows)
     assert 'V2 — RGB-D | 1 | 100' in table
     assert 'V1 — RGB + лідар | 1 | 100 % [21–100] | 0 %' in table
+
+
+def test_bystander_stands_in_the_kitchen_door_clear_of_every_scene():
+    from robot_eval.objects import BYSTANDER
+    _name, x, y, _yaw = BYSTANDER
+    assert 1.25 < x < 1.8 and -2.45 < y < -0.9        # just inside the kitchen door
+    for sx, sy, _syaw in STARTS.values():
+        assert math.hypot(sx - x, sy - y) > 1.5
+    for scene in SCENES:
+        for name, pose in scene_poses(LAYOUT, scene).items():
+            fp = furniture.instance_footprint(LAYOUT, name)
+            assert furniture.signed_distance(x, y, fp, pose) > 0.5, (scene[0], name)

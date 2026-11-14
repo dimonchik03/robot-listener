@@ -54,6 +54,10 @@ DRIVE_SIM_S = 3.0           # sim seconds, so a slow real-time factor is not a f
 MIN_DRIVE_M = 0.30          # 0.45 nominal, minus ramp-up
 MAX_STOP_DRIFT_M = 0.03     # after zero cmd_vel, over 1 sim second
 PERSON_RANGE_M = 1.0        # inside the claimed 3 m grounding zone
+# Where the person model waits when no check needs it (as `make person-clear`).
+# The smoke test must not leave it in the world: a static person 1.6 m ahead of
+# the S11 start stood in the kitchen door through the whole T3 series 2026-11-15.
+PERSON_PARK = (50.0, 50.0)
 LEG_WINDOW_DEG = 15.0
 LEG_MIN_BEAMS = 6           # ~16 expected: two 0.06 m legs at 0.9 m, 0.9 deg/beam
 DOA_MIN_FRAMES = 8          # 15 Hz * 1.2 s = 18, minus 10 % dropout
@@ -425,9 +429,21 @@ class Smoke(Node):
                                NAV_TIMEOUT_S)
         if not ended:
             self.stop_pub.publish(FastStop(engage=True, reason='smoke_timeout'))
+            self.park_person()
             return False, 'task deadline exceeded'
-        return self.task.state == 'ARRIVED', 'task=%s reason=%s elapsed=%.1f sim s' % (
-            self.task.state, self.task.reason, self.task.active_elapsed)
+        parked = self.park_person()
+        return (self.task.state == 'ARRIVED' and parked,
+                'task=%s reason=%s elapsed=%.1f sim s%s' % (
+                    self.task.state, self.task.reason, self.task.active_elapsed,
+                    '' if parked else ' [person not parked]'))
+
+    def park_person(self):
+        park = PlacePerson.Request()
+        park.name = 'person'
+        park.x, park.y = PERSON_PARK
+        park.yaw = 0.0
+        resp = self.call(self.place, park, timeout=60.0)
+        return bool(resp and resp.ok)
 
     # -- report --------------------------------------------------------------
 
