@@ -24,7 +24,39 @@ def load(path=None):
     for name, inst in data.get('instances', {}).items():
         if inst['type'] not in data['types']:
             raise ValueError('%s: unknown furniture type %r' % (name, inst['type']))
+    for name, inst in data.get('props', {}).items():
+        if inst['type'] not in data.get('prop_types', {}):
+            raise ValueError('%s: unknown prop type %r' % (name, inst['type']))
+        if name in data.get('instances', {}):
+            raise ValueError('%s: both a furniture instance and a prop' % name)
     return data
+
+
+def prop_names(layout):
+    """Fault props (A4): spawned, bridged and masked like furniture, nothing else."""
+    return tuple(layout.get('props', {}))
+
+
+def prop_footprint(layout, name):
+    return layout['prop_types'][layout['props'][name]['type']]['footprint']
+
+
+def entity_names(layout):
+    """Every model the simulator manages from this file: furniture, then props."""
+    return tuple(layout.get('instances', {})) + prop_names(layout)
+
+
+def entity(layout, name):
+    """(instance entry, type entry) of a furniture instance or a prop."""
+    if name in layout.get('instances', {}):
+        inst = layout['instances'][name]
+        return inst, layout['types'][inst['type']]
+    inst = layout['props'][name]
+    return inst, layout['prop_types'][inst['type']]
+
+
+def entity_footprint(layout, name):
+    return entity(layout, name)[1]['footprint']
 
 
 def instance_footprint(layout, name):

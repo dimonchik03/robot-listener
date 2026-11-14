@@ -2,7 +2,7 @@
         map-save topics say place-person person-clear locations test smoke \
         gui gui-stop screenshot feedback tts-model monitor-smoke recovery-smoke \
         trials replay analyze scenario-smoke eval-commands vision-assets \
-        object-trials
+        object-trials fault-trials
 
 # The image must match the host CPU: Gazebo under x86 emulation on Apple
 # Silicon is unusably slow, and a workspace built for one architecture does not
@@ -199,6 +199,12 @@ trials:
 # run; `make analyze RUN=<run_id>` writes the tables.
 object-trials:
 	docker compose exec -T sim /entrypoint.sh ros2 run robot_eval object_trials.py $(ARGS)
+
+# A4: monitoring under faults - the stock Nav2 tree with a plain client (M0)
+# against our task manager and monitor (M1), barrier / glass in the kitchen
+# door (robot_eval/faults.py). `make analyze RUN=<run_id>` writes table D.
+fault-trials:
+	docker compose exec -T sim /entrypoint.sh ros2 run robot_eval fault_trials.py $(ARGS)
 
 # Offline ladder A2.0-A2.3 on the recorded inputs of a run; plain host python.
 #   make replay RUN=<run_id>

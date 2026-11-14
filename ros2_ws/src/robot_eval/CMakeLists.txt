@@ -14,6 +14,7 @@ install(PROGRAMS
   scripts/analyze_trials.py
   scripts/eval_commands.py
   scripts/object_trials.py
+  scripts/fault_trials.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

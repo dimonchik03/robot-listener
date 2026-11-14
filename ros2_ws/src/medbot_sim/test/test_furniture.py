@@ -92,3 +92,38 @@ def test_depth_goes_out_as_millimetres_with_zero_for_missing():
     mm = to_millimetres(np.array([[1.2345, np.nan], [0.0, 70.0]], np.float32))
     assert mm.dtype == np.uint16
     assert mm.tolist() == [[1234, 0], [0, 65535]] or mm.tolist() == [[1235, 0], [0, 65535]]
+
+
+def test_fault_props_are_separate_from_furniture():
+    data = layout()
+    props = furniture.prop_names(data)
+    assert set(props) == {'barrier_1', 'glass_1'}
+    assert not set(props) & set(data['instances'])
+    assert furniture.entity_names(data)[:len(data['instances'])] == tuple(data['instances'])
+    for name in props:
+        inst, spec = furniture.entity(data, name)
+        text = (TEMPLATES / spec['template']).read_text()
+        assert '__INSTANCE__' in text and 'model://' not in text, name
+        assert '<static>true</static>' in text and 'static_publisher' in text, name
+        assert furniture.entity_footprint(data, name) == furniture.prop_footprint(data, name)
+        # Parked outside the walls, so they never meet the robot by accident.
+        x, y, _yaw = inst['pose']
+        assert abs(x) > 3.6 or abs(y) > 3.1, name
+    # The glass pane is invisible to rendering sensors: collision, no visual.
+    glass = (TEMPLATES / 'glass.sdf').read_text()
+    assert '<collision' in glass and '<visual' not in glass
+    barrier = (TEMPLATES / 'barrier.sdf').read_text()
+    assert '<collision' in barrier and '<visual' in barrier
+
+
+def test_unknown_prop_type_is_rejected(tmp_path):
+    text = CONFIG.read_text(encoding='utf-8').replace(
+        'glass_1:   {type: glass,', 'glass_1:   {type: window,')
+    broken = tmp_path / 'furniture.yaml'
+    broken.write_text(text, encoding='utf-8')
+    try:
+        furniture.load(str(broken))
+    except ValueError as exc:
+        assert 'glass_1' in str(exc)
+    else:
+        raise AssertionError('unknown prop type accepted')

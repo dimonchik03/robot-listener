@@ -20,6 +20,7 @@ for package in ('robot_eval', 'robot_approach', 'medbot_sim'):
     if candidate.is_dir() and str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
 
+from robot_eval.faults import fault_markdown, messages_markdown  # noqa: E402
 from robot_eval.metrics import wilson  # noqa: E402
 from robot_eval.objects import object_markdown, vision_markdown, vision_rows  # noqa: E402
 from robot_eval.report import (VARIANT_LABELS, VARIANT_ORDER, load_jsonl,  # noqa: E402
@@ -94,6 +95,15 @@ def main():
     objects = [e for e in episodes if e.get('task') == 'T3']
     if objects:
         return analyze_objects(objects, args.runs)
+    fault_runs = [e for e in episodes if e.get('task') == 'A4']
+    if fault_runs:
+        text = fault_markdown(fault_runs)
+        messages = messages_markdown(fault_runs)
+        if messages:
+            text += '\n' + messages
+        (args.runs[0] / 'report.md').write_text(text, encoding='utf-8')
+        print(text)
+        return 0
     if not scored(episodes):
         print('no scored episodes (capture-only runs go to replay_ladder.py)', file=sys.stderr)
         return 1

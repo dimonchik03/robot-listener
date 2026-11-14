@@ -73,6 +73,10 @@ NAVIGATING_REASONS = {
     'search_started': 'Не бачу предмета. Оглядаюся.',
     'search_leg': None,
 }
+# Status events the monitor raises by itself mid-task. Their point is the
+# reason, not the state: while stuck the state is still NAVIGATING, and the
+# plain status line would say "Рухаюся до цілі".
+STATUS_WARNINGS = frozenset(('no_progress_observed', 'stop_unconfirmed'))
 RETRY_QUESTION = 'Спробувати ще раз чи скасувати завдання?'
 WAITING_RETRY_REASONS = frozenset(('navigation_failed', 'navigation_timeout',
                                   'arrival_outside_tolerance', 'no_path'))
@@ -110,6 +114,12 @@ def announcement(event, status, previous=''):
     if kind == 'where':
         return Announcement(position_text(event), 2)
     if kind == 'status':
+        if reason in STATUS_WARNINGS:
+            text = REASONS[reason]
+            target = str(status.get('target_label') or '').strip()[:100]
+            if target:
+                text += ' Ціль: ' + target + '.'
+            return Announcement(text, 1)
         return Announcement(status_text(status), 2)
     if kind == 'repeat':
         return Announcement(previous or status_text(status), 2)

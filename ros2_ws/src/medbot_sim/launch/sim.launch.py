@@ -20,7 +20,9 @@ def furniture_bridge_config(pkg_sim):
     side is /gt/<instance>_pose_v, which gt_pose_node turns into PoseStamped.
     """
     with open(os.path.join(pkg_sim, 'config', 'furniture.yaml'), encoding='utf-8') as f:
-        names = yaml.safe_load(f).get('instances', {})
+        layout = yaml.safe_load(f)
+    # Furniture instances and the A4 fault props (medbot_sim/furniture.py).
+    names = list(layout.get('instances', {})) + list(layout.get('props', {}))
     entries = [{
         'ros_topic_name': '/gt/%s_pose_v' % name,
         'gz_topic_name': '/model/%s/pose_static' % name,

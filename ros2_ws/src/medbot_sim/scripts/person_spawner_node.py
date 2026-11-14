@@ -104,11 +104,15 @@ class PersonSpawner(Node):
         except (OSError, ValueError) as exc:
             self.get_logger().error('furniture layout unreadable, no furniture: %s' % exc)
         if self.layout is not None:
-            for kind, spec in self.layout['types'].items():
+            # Furniture and the A4 fault props share the machinery; type names
+            # are distinct (furniture.load checks it).
+            kinds = dict(self.layout['types'])
+            kinds.update(self.layout.get('prop_types', {}))
+            for kind, spec in kinds.items():
                 with open(os.path.join(share, 'models', 'furniture', spec['template']),
                           encoding='utf-8') as f:
                     self.templates[kind] = f.read()
-            for name in self.layout['instances']:
+            for name in furniture.entity_names(self.layout):
                 self.create_subscription(
                     PoseStamped, '/gt/%s_pose' % name,
                     lambda m, k=name: self.gt.__setitem__(k, m), 1,
@@ -171,19 +175,19 @@ class PersonSpawner(Node):
                 return
             time.sleep(1.0)
         placed = 0
-        for name, inst in self.layout['instances'].items():
-            x, y, yaw = inst['pose']
+        names = furniture.entity_names(self.layout)
+        for name in names:
+            x, y, yaw = furniture.entity(self.layout, name)[0]['pose']
             ok, detail = self.place_furniture(name, x, y, yaw)
             placed += ok
             if not ok:
                 self.get_logger().error('furniture %s not placed: %s' % (name, detail))
-        self.get_logger().info('furniture placed: %d/%d'
-                               % (placed, len(self.layout['instances'])))
+        self.get_logger().info('furniture and props placed: %d/%d' % (placed, len(names)))
 
     def place_furniture(self, name, x, y, yaw):
-        inst = self.layout['instances'].get(name)
-        if inst is None:
-            return False, 'unknown furniture instance %r' % name
+        if name not in furniture.entity_names(self.layout):
+            return False, 'unknown furniture instance or prop %r' % name
+        inst = furniture.entity(self.layout, name)[0]
         gz_service('remove', 'gz.msgs.Entity', 'gz.msgs.Boolean',
                    'name: "%s", type: MODEL' % name)
         sdf = self.templates[inst['type']].replace('__INSTANCE__', name)
@@ -209,8 +213,8 @@ class PersonSpawner(Node):
 
     def on_reset_furniture(self, req, resp):
         failed = []
-        for name, inst in self.layout['instances'].items():
-            x, y, yaw = inst['pose']
+        for name in furniture.entity_names(self.layout):
+            x, y, yaw = furniture.entity(self.layout, name)[0]['pose']
             pose = self.gt.get(name)
             if pose is not None and math.hypot(pose.pose.position.x - x,
                                                pose.pose.position.y - y) <= PLACE_TOLERANCE_M \

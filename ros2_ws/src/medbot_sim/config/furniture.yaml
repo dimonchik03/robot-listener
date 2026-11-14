@@ -65,3 +65,22 @@ instances:
   chair_2:    {type: chair,    pose: [-2.55, -0.30, 0.0]}     # living room, same model
   armchair_1: {type: armchair, pose: [-2.20, -1.75, 0.6]}     # living room corner
   sofa_1:     {type: sofa,     pose: [-1.95, 1.88, -1.5708]}  # bedroom, back to the wall
+
+# Fault props of the A4 monitoring trials (robot_eval/faults.py). Not furniture:
+# no category, never in the object vocabulary, the oracle or the T3 scoring.
+# Plain boxes, no Fuel asset. They wait outside the apartment until a trial
+# puts one into the kitchen door, and like furniture they are masked out of
+# /scan_static, so a barrier never enters the SLAM map.
+prop_types:
+  barrier:                  # boxes across the doorway: the lidar and camera see them
+    template: barrier.sdf
+    footprint: [-0.125, -0.800, 0.125, 0.800]
+    height: 0.60
+  glass:                    # a pane with collision but no visual: no sensor sees it
+    template: glass.sdf
+    footprint: [-0.025, -0.800, 0.025, 0.800]
+    height: 1.00
+
+props:
+  barrier_1: {type: barrier, pose: [6.0, 1.0, 0.0]}
+  glass_1:   {type: glass,   pose: [6.0, -1.0, 0.0]}

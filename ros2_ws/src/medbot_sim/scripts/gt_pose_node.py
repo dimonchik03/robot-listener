@@ -37,9 +37,9 @@ MODELS = (
 
 
 def furniture_models():
-    """Furniture instances from furniture.yaml, bridged by sim.launch.py."""
+    """Furniture instances and fault props from furniture.yaml, bridged by sim.launch.py."""
     try:
-        names = furniture.load()['instances']
+        names = furniture.entity_names(furniture.load())
     except (OSError, ValueError):
         return ()
     return tuple(('/gt/%s_pose_v' % n, '/gt/%s_pose' % n) for n in names)

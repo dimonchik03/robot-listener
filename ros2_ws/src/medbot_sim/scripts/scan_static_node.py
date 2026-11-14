@@ -55,8 +55,10 @@ class ScanStatic(Node):
         except (OSError, ValueError) as exc:
             self.get_logger().warn('no furniture layout, masking people only: %s' % exc)
             layout = {'instances': {}}
-        self.footprints = {name: furniture.instance_footprint(layout, name)
-                           for name in layout['instances']}
+        # The A4 barrier is masked like furniture; the glass pane never shows
+        # in a scan anyway (no visual), masking it changes nothing.
+        self.footprints = {name: furniture.entity_footprint(layout, name)
+                           for name in furniture.entity_names(layout)}
         for name in self.footprints:
             self.create_subscription(PoseStamped, '/gt/%s_pose' % name,
                                      lambda m, k=name: self.furniture.__setitem__(k, m), 5)

@@ -352,6 +352,23 @@ class FeedbackTest(unittest.IsolatedAsyncioTestCase):
         clarify = announcement({'kind': 'clarify', 'reason': 'fresh_phrase_required'}, {})
         self.assertEqual(clarify.text, 'Повторіть, будь ласка: до мене.')
 
+    async def test_monitor_warnings_say_the_problem_not_the_state(self):
+        # The robot is still NAVIGATING while stuck: the warning must not say
+        # "Рухаюся до цілі" (found while designing the A4 fault trials).
+        stuck = announcement({'kind': 'status', 'reason': 'no_progress_observed'},
+                             {'state': 'NAVIGATING', 'target_label': 'кухня'})
+        self.assertEqual(stuck.text, 'Поки не просуваюся до цілі. Ціль: кухня.')
+        self.assertNotIn('Рухаюся', stuck.text)
+        self.assertEqual(stuck.priority, 1)
+        unconfirmed = announcement({'kind': 'status', 'reason': 'stop_unconfirmed'},
+                                   {'state': 'FAULTED'})
+        self.assertEqual(unconfirmed.text, 'Не підтверджено зупинку. Рух заблоковано.')
+        # A status request by the user still reports the state.
+        asked = announcement({'kind': 'status', 'reason': 'goal_accepted'},
+                             {'state': 'NAVIGATING', 'target_label': 'кухня'})
+        self.assertTrue(asked.text.startswith('Рухаюся до цілі.'))
+        self.assertEqual(asked.priority, 2)
+
     async def test_fault_reason_is_normalized_and_urgent(self):
         event = {'kind': 'FAULT', 'reason': 'STOP_UNCONFIRMED'}
         decision = announcement(event, self.hub.status)
