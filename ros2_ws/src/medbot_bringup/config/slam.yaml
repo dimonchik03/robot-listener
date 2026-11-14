@@ -12,7 +12,10 @@ slam_toolbox:
     odom_frame: odom
     map_frame: map
     base_frame: base_footprint
-    scan_topic: /scan
+    # /scan without the simulated person models (medbot_sim/scan_static_node):
+    # people placed for a trial must never become permanent map obstacles.
+    # On hardware, without ground truth, that node is a pass-through.
+    scan_topic: /scan_static
     mode: mapping
 
     map_update_interval: 2.0

@@ -1,0 +1,13 @@
+{
+  "voice": "uk_UA-ukrainian_tts-medium",
+  "manifest_source": "https://huggingface.co/rhasspy/piper-voices/raw/main/voices.json",
+  "base_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/ukrainian_tts/medium/",
+  "speaker_ids": {"lada": 0, "mykyta": 1, "tetiana": 2},
+  "default_speaker_id": 0,
+  "checksum_note": "Upstream MD5 and sizes detect transfer corruption/version drift; the preparation script also records local SHA-256.",
+  "files": [
+    {"name": "uk_UA-ukrainian_tts-medium.onnx", "size_bytes": 76735663, "md5": "3366c3d4f31cb77966fb14d042956b4f"},
+    {"name": "uk_UA-ukrainian_tts-medium.onnx.json", "size_bytes": 2002, "md5": "3bf9b2b1fcc8e599947cdda4af130498"},
+    {"name": "MODEL_CARD", "size_bytes": 267, "md5": "ec29babff51fdd0e2c640d371800ee3d"}
+  ]
+}

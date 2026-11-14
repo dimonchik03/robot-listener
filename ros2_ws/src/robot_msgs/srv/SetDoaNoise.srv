@@ -1,0 +1,12 @@
+# Set the mock bearing noise model for the next trial. sigma/bias/outliers are
+# independent variables of the experiment, not tuning values, which is why they
+# are settable at runtime instead of being module constants: a 200-trial sweep
+# must not restart Gazebo.
+float32 sigma_deg
+float32 bias_deg
+float32 p_outlier
+float32 p_dropout
+int32 seed
+string profile
+---
+bool ok

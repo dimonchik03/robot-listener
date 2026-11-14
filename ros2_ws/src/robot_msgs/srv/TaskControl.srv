@@ -1,0 +1,6 @@
+string task_id
+string request_id
+string command
+---
+bool accepted
+string detail

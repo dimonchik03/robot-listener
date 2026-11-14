@@ -8,6 +8,11 @@
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>robot_msgs</exec_depend>
+  <exec_depend>robot_feedback</exec_depend>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
@@ -18,6 +23,13 @@
   <exec_depend>nav2_bt_navigator</exec_depend>
   <exec_depend>nav2_velocity_smoother</exec_depend>
   <exec_depend>nav2_lifecycle_manager</exec_depend>
+
+  <!-- bringup_sim.launch.py composes the platform, stack and mock slots. -->
+  <exec_depend>medbot_sim</exec_depend>
+  <exec_depend>courier_memory</exec_depend>
+  <exec_depend>courier_sim</exec_depend>
+  <exec_depend>robot_speech</exec_depend>
+  <exec_depend>robot_approach</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

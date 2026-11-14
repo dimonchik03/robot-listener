@@ -86,6 +86,22 @@
     </model>
 
     <!-- Furniture: boxes tall enough for the 0.22 m scan plane -->
+    <!-- Third room: separates the north-west bedroom (sofa) from the living
+         area. Spans x in [-3.0, -0.4], leaving a 1.55 m doorway to the kitchen
+         wall at x=1.2 - the same width as the existing kitchen opening, and
+         ample for the 0.40x0.24 footprint with 0.35 m inflation.
+         The regression suite needs three rooms to run missions between. -->
+    <model name="wall_bedroom">
+      <static>true</static>
+      <pose>-1.7 0.6 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>2.6 0.1 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.6 0.1 0.5</size></box></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
     <model name="sofa">
       <static>true</static>
       <pose>-2.2 1.7 0.25 0 0 0</pose>

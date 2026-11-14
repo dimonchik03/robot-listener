@@ -1,0 +1,15 @@
+std_msgs/Header header
+string task_id
+uint32 attempt_id
+string state
+string reason
+string target_label
+bool has_goal
+geometry_msgs/PoseStamped goal_pose
+float32 distance_remaining
+float32 active_elapsed
+float32 motion_elapsed
+float32 user_wait_elapsed
+float32 wait_remaining
+string[] available_actions
+string event_id

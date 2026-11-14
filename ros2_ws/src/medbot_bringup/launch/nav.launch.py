@@ -8,6 +8,8 @@ from launch_ros.actions import Node
 def generate_launch_description():
     params = os.path.join(
         get_package_share_directory('medbot_bringup'), 'config', 'nav2.yaml')
+    behavior_tree = os.path.join(
+        get_package_share_directory('medbot_bringup'), 'config', 'navigate_monitored.xml')
 
     # Explicit node set (instead of nav2_bringup navigation_launch.py) so only
     # the servers we configure are started: RPP controller, NavFn planner,
@@ -44,7 +46,7 @@ def generate_launch_description():
         Node(
             package='nav2_bt_navigator',
             executable='bt_navigator',
-            parameters=[params],
+            parameters=[params, {'default_nav_to_pose_bt_xml': behavior_tree}],
             output='screen',
         ),
         Node(
@@ -53,7 +55,7 @@ def generate_launch_description():
             parameters=[params],
             remappings=[
                 ('cmd_vel', 'cmd_vel_nav'),
-                ('cmd_vel_smoothed', 'cmd_vel'),
+                ('cmd_vel_smoothed', 'cmd_vel_auto'),
             ],
             output='screen',
         ),

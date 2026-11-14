@@ -1,0 +1,6 @@
+# Only an explicit service call arms a mode; heartbeats never re-arm it.
+string mode
+string token
+---
+bool accepted
+string detail

@@ -1,0 +1,7 @@
+# Opens a mock utterance window in mock_doa_node: DoA frames carrying
+# speech_energy > 0 are emitted for `duration`, and `text` is published on
+# /speech/transcript so the intent router runs the hardware code path.
+string text
+float32 duration
+---
+bool ok

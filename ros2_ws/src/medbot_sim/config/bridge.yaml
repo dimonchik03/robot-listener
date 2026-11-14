@@ -29,7 +29,12 @@
   gz_type_name: gz.msgs.Model
   direction: GZ_TO_ROS
 
-- ros_topic_name: /scan
+# The ideal Gazebo scan arrives as /scan_raw; x3_scan_noise_node adds the
+# range-proportional noise and dark-surface dropout the real X3 exhibits and
+# republishes as /scan. Keeping the degraded scan on /scan means SLAM, Nav2 and
+# the grounder need no config change, and the hardware topic graph is identical
+# (the real X3 driver publishes /scan directly, with no model node).
+- ros_topic_name: /scan_raw
   gz_topic_name: /scan
   ros_type_name: sensor_msgs/msg/LaserScan
   gz_type_name: gz.msgs.LaserScan
@@ -39,4 +44,37 @@
   gz_topic_name: /imu
   ros_type_name: sensor_msgs/msg/Imu
   gz_type_name: gz.msgs.IMU
+  direction: GZ_TO_ROS
+
+# Ground truth for the mock layer and the evaluation harness.
+#
+# Per-model topics rather than the world-level /world/apartment/pose/info:
+# measured on this image, the Pose_V -> TFMessage bridge delivers EMPTY
+# frame_id/child_frame_id for the world topic, so filtering by model name is
+# impossible there. A per-model topic identifies the model by its NAME, and
+# PoseArray element 0 is the model pose - no message-level naming needed.
+#
+# Deliberately NOT bridged into /tf: the diff-drive plugin already owns
+# odom->base_footprint via /model/medbot/tf. And note the Gazebo world frame is
+# NOT the SLAM map frame - gt_pose_node stamps these 'gt_world' so the
+# difference cannot be silently ignored.
+- ros_topic_name: /gt/robot_pose_v
+  gz_topic_name: /model/medbot/pose
+  ros_type_name: geometry_msgs/msg/PoseArray
+  gz_type_name: gz.msgs.Pose_V
+  direction: GZ_TO_ROS
+
+# The person models are <static>, and PosePublisher routes static models to
+# /pose_static (its /pose topic exists but stays silent for them). Verified on
+# this image; the robot, being dynamic, uses /pose.
+- ros_topic_name: /gt/person_pose_v
+  gz_topic_name: /model/person/pose_static
+  ros_type_name: geometry_msgs/msg/PoseArray
+  gz_type_name: gz.msgs.Pose_V
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /gt/person_2_pose_v
+  gz_topic_name: /model/person_2/pose_static
+  ros_type_name: geometry_msgs/msg/PoseArray
+  gz_type_name: gz.msgs.Pose_V
   direction: GZ_TO_ROS

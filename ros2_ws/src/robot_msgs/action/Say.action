@@ -1,0 +1,18 @@
+# Action rather than a topic so callers can await completion before reopening
+# the listen gate.
+uint8 PRIORITY_SAFETY=0
+uint8 PRIORITY_MISSION=1
+uint8 PRIORITY_INFO=2
+
+string text
+uint8 priority
+
+# A 150 ms earcon instead of speech, for sub-second acknowledgements.
+bool earcon
+string task_id
+string event_id
+---
+bool spoken
+string detail
+---
+float32 elapsed

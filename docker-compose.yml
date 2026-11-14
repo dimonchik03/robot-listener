@@ -9,7 +9,9 @@ services:
       - ./maps:/maps
     working_dir: /ws
     ports:
+      - "127.0.0.1:8080:8080" # task monitor and voice feedback panel
       - "8765:8765" # foxglove_bridge websocket
+      - "6080:6080" # noVNC: Gazebo GUI in the browser (make gui)
     stdin_open: true
     tty: true
-    command: ros2 launch medbot_sim sim.launch.py headless:=true
+    command: ros2 launch medbot_bringup bringup_sim.launch.py headless:=true

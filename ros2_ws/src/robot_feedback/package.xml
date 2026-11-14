@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>robot_feedback</name><version>0.1.0</version>
+  <description>Ukrainian task feedback with local Piper speech and a browser audio sink</description>
+  <maintainer email="103636763+dimonchik03@users.noreply.github.com">Dmytro Vashchenko</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <depend>robot_msgs</depend>
+  <exec_depend>rclpy</exec_depend><exec_depend>std_msgs</exec_depend>
+  <exec_depend>rosidl_runtime_py</exec_depend><exec_depend>ament_index_python</exec_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

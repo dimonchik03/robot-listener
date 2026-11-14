@@ -1,0 +1,14 @@
+# Reposition a person model between evaluation trials.
+# 'person' is THE speaker that mock_doa_node follows; 'person_2' is the
+# distractor used by the two-speaker ambiguity trials.
+string name
+float32 x
+float32 y
+float32 yaw
+---
+bool ok
+string detail
+
+# Read back from ground truth after the move settled, so a caller never fires
+# an utterance at a person who has not arrived yet.
+geometry_msgs/Pose confirmed

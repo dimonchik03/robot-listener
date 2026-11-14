@@ -1,0 +1,4 @@
+# Simulation stand-in for placing or removing an item on the tray plate.
+bool loaded
+---
+bool ok

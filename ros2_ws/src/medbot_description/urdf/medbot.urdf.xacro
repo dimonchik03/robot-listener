@@ -15,7 +15,19 @@
   <xacro:property name="wheel_r"  value="0.045"/>
   <xacro:property name="wheel_w"  value="0.03"/>
   <xacro:property name="wheel_y"  value="0.08"/>
+  <!-- Effective track width for the kinematics, not the geometric 2 * wheel_y.
+       A skid-steer base turns less than ideal differential kinematics predict
+       (the tracks / wheels slip sideways). Calibrated 2026-11-14 by spinning
+       in place: Gazebo ground truth 305.8 deg while 0.16 m kinematics reported
+       363.6 deg, so 0.16 * 363.6 / 305.8 = 0.19 m. With the geometric value
+       odometry over-counted every pivot by ~19 %, SLAM followed it, and the
+       map frame drifted by tens of degrees within a few trials. -->
+  <xacro:property name="track_width_effective" value="0.19"/>
   <xacro:property name="ground_clearance" value="0.03"/>
+  <!-- On-site mount-yaw calibration is written HERE, not into the driver:
+       robot_state_publisher already owns this static transform, and two
+       publishers of one static transform is a bug waiting for the defense. -->
+  <xacro:property name="mic_yaw_offset" value="0.0"/>
 
   <material name="grey"><color rgba="0.35 0.35 0.35 1"/></material>
   <material name="dark"><color rgba="0.15 0.15 0.15 1"/></material>
@@ -131,7 +143,7 @@
   <joint name="mic_array_joint" type="fixed">
     <parent link="base_link"/>
     <child link="mic_array_frame"/>
-    <origin xyz="-0.06 0 ${body_h/2 + 0.08}" rpy="0 0 0"/>
+    <origin xyz="-0.06 0 ${body_h/2 + 0.08}" rpy="0 0 ${mic_yaw_offset}"/>
   </joint>
   <link name="mic_array_frame">
     <inertial>
@@ -146,7 +158,7 @@
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
       <left_joint>left_wheel_joint</left_joint>
       <right_joint>right_wheel_joint</right_joint>
-      <wheel_separation>${2 * wheel_y}</wheel_separation>
+      <wheel_separation>${track_width_effective}</wheel_separation>
       <wheel_radius>${wheel_r}</wheel_radius>
       <topic>/model/medbot/cmd_vel</topic>
       <odom_topic>/model/medbot/odometry</odom_topic>
@@ -157,6 +169,22 @@
       <max_linear_acceleration>1.0</max_linear_acceleration>
       <max_angular_acceleration>2.0</max_angular_acceleration>
     </plugin>
+    <!-- Ground truth for the sim mock layer and the evaluation harness.
+         Published per model, because the Pose_V -> TFMessage bridge delivers
+         EMPTY frame ids for the world-level /world/<w>/pose/info topic
+         (verified on this image), so a name-based filter cannot work there.
+         The topic name is the model identity instead. -->
+    <plugin filename="gz-sim-pose-publisher-system"
+            name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>false</publish_link_pose>
+      <publish_collision_pose>false</publish_collision_pose>
+      <publish_visual_pose>false</publish_visual_pose>
+      <publish_model_pose>true</publish_model_pose>
+      <publish_nested_model_pose>false</publish_nested_model_pose>
+      <use_pose_vector_msg>true</use_pose_vector_msg>
+      <update_frequency>15</update_frequency>
+    </plugin>
+
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
       <topic>/model/medbot/joint_states</topic>
     </plugin>
@@ -172,11 +200,17 @@
       <lidar>
         <scan>
           <horizontal>
-            <!-- X3-like sparsity: ~375 samples/rev -->
-            <samples>375</samples>
+            <!-- X3-like sparsity: 400 samples/rev = 0.90 deg/beam.
+                 A 0.12 m leg subtends 3 beams only out to 2.38 m, which is why
+                 acoustic_grounder relaxes its point-count floor at 2.2 m.
+                 max_angle is trimmed by one step because gz-sensors computes
+                 the step as (max-min)/(samples-1): a full -pi..+pi span would
+                 make the first and last beam point the same way. Verified on
+                 the running sim: angle_increment == span/(n-1). -->
+            <samples>400</samples>
             <resolution>1</resolution>
-            <min_angle>-3.14159</min_angle>
-            <max_angle>3.14159</max_angle>
+            <min_angle>-3.141593</min_angle>
+            <max_angle>3.125885</max_angle>
           </horizontal>
         </scan>
         <range>
@@ -184,11 +218,15 @@
           <max>8.0</max>
           <resolution>0.01</resolution>
         </range>
-        <!-- TODO: refit to real X3 scans (range-proportional noise + dark-surface dropout), see docs/design-details-raw.md -->
+        <!-- Small residual noise only. The range-proportional term and the
+             dark-surface dropout that the real X3 exhibits cannot be expressed
+             in SDF (<noise> supports a constant stddev only), so they are added
+             by courier_sim/x3_scan_noise_node, which republishes /scan_raw as
+             /scan. See docs/design-details-raw.md, adversarial verification. -->
         <noise>
           <type>gaussian</type>
           <mean>0.0</mean>
-          <stddev>0.02</stddev>
+          <stddev>0.005</stddev>
         </noise>
       </lidar>
     </sensor>

@@ -1,0 +1,4 @@
+---
+string[] names
+bool stale
+string map_id

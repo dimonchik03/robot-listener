@@ -1,0 +1,12 @@
+string name
+---
+bool found
+string matched_name
+
+# rapidfuzz ratio of the accepted match; 100 for an exact hit.
+float32 match_score
+
+geometry_msgs/PoseStamped pose
+
+# True when locations.yaml was taught on a different map than the one loaded.
+bool stale

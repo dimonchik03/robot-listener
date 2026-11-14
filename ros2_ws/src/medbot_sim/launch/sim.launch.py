@@ -5,7 +5,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import Command, LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -17,6 +17,7 @@ def generate_launch_description():
 
     world = os.path.join(pkg_sim, 'worlds', 'apartment.sdf')
     headless = LaunchConfiguration('headless')
+    scan_model = LaunchConfiguration('scan_model')
 
     gz_headless = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -68,6 +69,51 @@ def generate_launch_description():
         output='screen',
     )
 
+    # The bridge delivers the ideal Gazebo scan on /scan_raw; this node applies
+    # the X3's range-proportional noise and dark-surface dropout and republishes
+    # /scan. Everything downstream keeps pointing at /scan, exactly as it will on
+    # hardware where the real driver publishes it directly.
+    scan_noise = Node(
+        package='medbot_sim',
+        executable='x3_scan_noise_node.py',
+        arguments=[],
+        parameters=[{'use_sim_time': True}],
+        condition=UnlessCondition(PythonExpression(["'", scan_model, "' == 'ideal'"])),
+        output='screen',
+    )
+    scan_passthrough = Node(
+        package='medbot_sim',
+        executable='x3_scan_noise_node.py',
+        arguments=['--ideal'],
+        parameters=[{'use_sim_time': True}],
+        condition=IfCondition(PythonExpression(["'", scan_model, "' == 'ideal'"])),
+        output='screen',
+    )
+
+    gt_pose = Node(
+        package='medbot_sim',
+        executable='gt_pose_node.py',
+        parameters=[{'use_sim_time': True}],
+        output='screen',
+    )
+
+    # SLAM maps from /scan_static: /scan without the person models, so people
+    # placed for a trial never become permanent obstacles in /map. Everything
+    # that perceives people keeps the full /scan (see people_mask.py).
+    scan_static = Node(
+        package='medbot_sim',
+        executable='scan_static_node.py',
+        parameters=[{'use_sim_time': True}],
+        output='screen',
+    )
+
+    person_spawner = Node(
+        package='medbot_sim',
+        executable='person_spawner_node.py',
+        parameters=[{'use_sim_time': True}],
+        output='screen',
+    )
+
     foxglove = Node(
         package='foxglove_bridge',
         executable='foxglove_bridge',
@@ -80,10 +126,18 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('headless', default_value='true'),
+        # 'x3' (default) applies the measured-class sensor model; 'ideal' is the
+        # control arm for the sim-fidelity comparison in the thesis.
+        DeclareLaunchArgument('scan_model', default_value='x3'),
         gz_headless,
         gz_gui,
         robot_state_publisher,
         spawn,
         bridge,
+        scan_noise,
+        scan_passthrough,
+        gt_pose,
+        scan_static,
+        person_spawner,
         foxglove,
     ])

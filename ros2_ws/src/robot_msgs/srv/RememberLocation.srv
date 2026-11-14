@@ -1,0 +1,20 @@
+string name
+bool overwrite
+
+# The exact utterance that taught this place, kept as log evidence.
+string raw_utterance
+---
+# Tri-state, not a bool: a duplicate teach is not an error, it is a dialogue
+# branch («Уже є. Скажіть: онови кухню»).
+uint8 OK=0
+uint8 EXISTS=1
+uint8 FAILED=2
+
+uint8 result
+string stored_name
+
+# Ukrainian, already rendered - the router never string-builds user-facing text.
+string message
+
+# English diagnostic.
+string detail

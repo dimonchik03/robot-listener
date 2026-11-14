@@ -1,0 +1,7 @@
+bool open
+
+# Test-only escape hatch for the regression suite; the voice path never sets it.
+bool force
+---
+bool ok
+string message
