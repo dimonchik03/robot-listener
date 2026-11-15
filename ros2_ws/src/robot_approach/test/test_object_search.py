@@ -4,7 +4,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from robot_approach.goals import COST_LETHAL, Grid, pick_object_goal, polygon_distance
+from robot_approach.goals import (COST_LETHAL, Grid, disc_free, object_goal_candidates,
+                                  pick_object_goal, polygon_distance, sees_object)
 from robot_approach.object_search import ObjectSearch, order_places
 from robot_approach.task_monitor import TaskMonitor
 
@@ -64,6 +65,40 @@ def test_object_goal_goes_round_a_blocked_side():
 def test_object_goal_none_when_boxed_in():
     grid = Grid([COST_LETHAL] * 6400, 80, 80, 0.05, 0.0, 0.0)
     assert pick_object_goal(TABLE, (0.0, 1.7), grid) is None
+
+
+def wall_grid(x0, x1, y_from=0.0):
+    """0.05 m grid, origin (0, 0), 4 x 4 m: a lethal wall x0 <= x < x1, y >= y_from."""
+    res, w, h = 0.05, 80, 80
+    data = [0] * (w * h)
+    for row in range(h):
+        for col in range(w):
+            x, y = (col + 0.5) * res, (row + 0.5) * res
+            if x0 <= x < x1 and y >= y_from:
+                data[row * w + col] = COST_LETHAL
+    return Grid(data, w, h, res, 0.0, 0.0)
+
+
+def test_sees_object_stops_at_walls_but_not_at_the_object_itself():
+    grid = wall_grid(1.15, 1.25)
+    assert not sees_object(grid, 1.02, 1.6, 1.37, 1.6)      # through the wall
+    assert sees_object(grid, 1.60, 1.18, 1.60, 1.53)        # same side as the object
+    on_object = wall_grid(1.37, 1.91)                       # the object's own cells
+    assert sees_object(on_object, 1.02, 1.6, 1.37, 1.6)
+    assert sees_object(None, 0.0, 0.0, 1.0, 1.0)
+
+
+def test_object_goal_never_behind_the_wall_next_to_the_object():
+    # The kitchen chair of T3: 0.12 m east of a wall, the robot west of it,
+    # the door in the south (y < 0.5). West ring points are free but see
+    # nothing but the wall; t3_full1 taught the baseline's point there.
+    chair = [(1.37, 1.53), (1.91, 1.53), (1.91, 1.96), (1.37, 1.96)]
+    grid = wall_grid(1.15, 1.25, y_from=0.5)
+    gx, gy, _yaw, _s = pick_object_goal(chair, (0.35, 1.55), grid)
+    assert gx > 1.25
+    without_check = [c for c in object_goal_candidates(chair, 0.35)
+                     if disc_free(grid, c[0], c[1])[0] and c[0] < 1.15]
+    assert without_check                                    # the trap exists
 
 
 class Clock:

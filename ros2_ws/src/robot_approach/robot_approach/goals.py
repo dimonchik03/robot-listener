@@ -147,6 +147,12 @@ OBJECT_ANGLE_STEP_RAD = math.radians(10.0)
 OBJECT_STEP_M = 0.02
 OBJECT_MAX_REACH_M = 3.0
 ROBOT_CLEARANCE_M = 0.10
+# A goal must see the object: no lethal cell between them. The standoff ring
+# reaches through walls - the kitchen chair stands 0.12 m from the kitchen
+# wall, so free ring points lie in the next room (t3_full2: in t3_full1 the
+# baseline's point was taught there). The segment is checked up to this far
+# before the object's edge, where the object's own cells begin.
+OBJECT_LOS_MARGIN_M = 0.10
 
 
 def _segment_distance(px, py, ax, ay, bx, by):
@@ -197,8 +203,30 @@ def disc_free(costmap, x, y, radius=ROBOT_CLEARANCE_M):
     return True, unknown
 
 
+def sees_object(costmap, gx, gy, nx, ny, margin=OBJECT_LOS_MARGIN_M):
+    """No lethal cell on the segment from (gx, gy) to `margin` short of (nx, ny)."""
+    if costmap is None:
+        return True
+    dx, dy = nx - gx, ny - gy
+    length = math.hypot(dx, dy)
+    reach = length - margin
+    if reach <= 0.0:
+        return True
+    step = costmap.resolution * 0.5
+    k = 0
+    while True:
+        s = min(reach, k * step)
+        v = costmap.at(gx + dx * s / length, gy + dy * s / length)
+        if v is not None and v >= COST_LETHAL:
+            return False
+        if s >= reach:
+            return True
+        k += 1
+
+
 def object_goal_candidates(polygon, standoff):
-    """Poses `standoff` from the polygon edge, on rays from its centre.
+    """Poses `standoff` from the polygon edge, on rays from its centre:
+    [(x, y, yaw, nx, ny)] with (nx, ny) the point of the object it faces.
 
     Along a ray from an interior point the distance to a convex polygon only
     grows, so the standoff point is found by bisection (the manager computes
@@ -235,23 +263,23 @@ def object_goal_candidates(polygon, standoff):
         norm = dx * dx + dy * dy
         s = 0.0 if norm < 1e-12 else max(0.0, min(1.0, ((gx - ax) * dx + (gy - ay) * dy) / norm))
         nx, ny = ax + s * dx, ay + s * dy
-        out.append((gx, gy, math.atan2(ny - gy, nx - gx)))
+        out.append((gx, gy, math.atan2(ny - gy, nx - gx), nx, ny))
     return out
 
 
 def pick_object_goal(polygon, robot_xy, costmap):
     """(x, y, yaw, standoff) next to an object footprint, or None if boxed in.
 
-    The first standoff with any free candidate wins; within it the candidate
-    nearest the robot, known space before unknown.
+    The first standoff with any free candidate that sees the object wins;
+    within it the candidate nearest the robot, known space before unknown.
     """
     if not polygon:
         return None
     for standoff in OBJECT_STANDOFFS_M:
         best = None
-        for gx, gy, yaw in object_goal_candidates(polygon, standoff):
+        for gx, gy, yaw, nx, ny in object_goal_candidates(polygon, standoff):
             ok, unknown = disc_free(costmap, gx, gy)
-            if not ok:
+            if not ok or not sees_object(costmap, gx, gy, nx, ny):
                 continue
             rank = (1 if unknown else 0, math.hypot(gx - robot_xy[0], gy - robot_xy[1]))
             if best is None or rank < best[0]:

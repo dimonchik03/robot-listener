@@ -20,8 +20,10 @@ for package in ('robot_eval', 'robot_approach', 'medbot_sim'):
     if candidate.is_dir() and str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
 
+from medbot_sim import furniture  # noqa: E402
 from robot_eval.faults import fault_markdown, messages_markdown  # noqa: E402
 from robot_eval.metrics import wilson  # noqa: E402
+from robot_eval.object_rescore import rescore_all, rescore_markdown  # noqa: E402
 from robot_eval.objects import object_markdown, vision_markdown, vision_rows  # noqa: E402
 from robot_eval.report import (VARIANT_LABELS, VARIANT_ORDER, load_jsonl,  # noqa: E402
                                scored, summary_json, system_markdown)
@@ -87,27 +89,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('runs', nargs='+', type=Path)
+    parser.add_argument('--out', type=Path, default=None,
+                        help='write the report here instead of the first run directory '
+                             '(several runs analysed together)')
     args = parser.parse_args()
+    if args.out is not None:
+        args.out.mkdir(parents=True, exist_ok=True)
     episodes = []
     for run_dir in args.runs:
         episodes.extend(e for e in load_jsonl(run_dir / 'episodes.jsonl')
                         if e.get('variant') != 'capture')
     objects = [e for e in episodes if e.get('task') == 'T3']
     if objects:
-        return analyze_objects(objects, args.runs)
+        return analyze_objects(objects, args.runs, args.out or args.runs[0])
     fault_runs = [e for e in episodes if e.get('task') == 'A4']
     if fault_runs:
         text = fault_markdown(fault_runs)
         messages = messages_markdown(fault_runs)
         if messages:
             text += '\n' + messages
-        (args.runs[0] / 'report.md').write_text(text, encoding='utf-8')
+        ((args.out or args.runs[0]) / 'report.md').write_text(text, encoding='utf-8')
         print(text)
         return 0
     if not scored(episodes):
         print('no scored episodes (capture-only runs go to replay_ladder.py)', file=sys.stderr)
         return 1
-    out_dir = args.runs[0]
+    out_dir = args.out or args.runs[0]
     text = system_markdown(episodes)
     (out_dir / 'report.md').write_text(text, encoding='utf-8')
 
@@ -128,17 +135,22 @@ def main():
     return 0
 
 
-def analyze_objects(episodes, runs):
-    """T3 / A3: the online table plus the paired accuracy table from the logs."""
+def analyze_objects(episodes, runs, out_dir):
+    """T3 / A3: the online table plus the paired accuracy table from the logs.
+
+    Success and SPL are re-scored with walls first (robot_eval/object_rescore.py):
+    the recorded success zone reached through the kitchen wall.
+    """
+    layout = furniture.load(str(HERE.parents[2] / 'medbot_sim' / 'config' / 'furniture.yaml'))
+    episodes, changes = rescore_all(episodes, layout)
     records = []
     for run_dir in runs:
         for path in sorted((run_dir / 'vision').glob('*.jsonl')):
             records.extend(r for r in load_jsonl(path) if 'detections' in r)
-    text = object_markdown(episodes)
+    text = object_markdown(episodes) + '\n' + rescore_markdown(episodes, changes)
     rows = vision_rows(records)
     if rows:
         text += '\n' + vision_markdown(rows)
-    out_dir = runs[0]
     (out_dir / 'report.md').write_text(text, encoding='utf-8')
     print(text)
     return 0

@@ -63,7 +63,8 @@ def test_reference_goes_around_the_other_furniture():
     length, path = object_reference(grid, (-1.5, 0.0), target, [wall])
     # Straight would be 3.0 - 0.3 - 0.6 = 2.1 m; the wall forces a detour.
     assert length is not None and length > 2.4
-    assert object_success(path[-1], *target)[0]
+    # A synthetic frame: the walls of apartment.sdf do not apply here.
+    assert object_success(path[-1], *target, walls=())[0]
 
 
 def test_chosen_instance_is_the_nearest_footprint():

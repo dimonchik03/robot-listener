@@ -149,10 +149,57 @@ def layout_problems(layout, poses, clearance=0.05):
     return sorted(set(problems))
 
 
-def object_success(robot_xy, footprint, pose):
-    """(success_zone, distance_to_edge) for the final robot position."""
+# The walls of apartment.sdf: STRUCTURE without the 0.4 m mid_obstacle, which
+# one sees over.
+WALLS = tuple(STRUCTURE[:6])
+
+
+def segment_hits_box(p, q, box):
+    """Does the segment p-q touch the axis-aligned box (x0, x1, y0, y1)? (Liang-Barsky)"""
+    x0, x1, y0, y1 = box
+    t0, t1 = 0.0, 1.0
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    for pp, qq in ((-dx, p[0] - x0), (dx, x1 - p[0]), (-dy, p[1] - y0), (dy, y1 - p[1])):
+        if abs(pp) < 1e-12:
+            if qq < 0.0:
+                return False
+            continue
+        t = qq / pp
+        if pp < 0.0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return True
+
+
+def nearest_point(px, py, footprint, pose):
+    """The point of the footprint (model-frame box at pose) nearest to (px, py)."""
+    lx, ly = furniture.to_local(px, py, pose)
+    x0, y0, x1, y1 = footprint
+    return furniture.to_world(min(max(lx, x0), x1), min(max(ly, y0), y1), pose)
+
+
+def line_of_sight(px, py, footprint, pose, walls=WALLS):
+    """No wall between (px, py) and the nearest point of the footprint."""
+    q = nearest_point(px, py, footprint, pose)
+    return not any(segment_hits_box((px, py), q, w) for w in walls)
+
+
+def object_success(robot_xy, footprint, pose, walls=WALLS):
+    """(success_zone, distance_to_edge) for the final robot position.
+
+    The zone: 0.10-0.60 m from the edge of the instance and a clear line of
+    sight to its nearest point - no wall of apartment.sdf in between (walls are
+    Gazebo world coordinates). Until t3_full2 it was the plain distance, which
+    reached through the kitchen wall (robot_eval/object_rescore.py re-scores
+    the runs recorded before).
+    """
     d = furniture.signed_distance(robot_xy[0], robot_xy[1], footprint, pose)
-    return OBJECT_COLLISION_M <= d <= OBJECT_SUCCESS_M, d
+    ok = (OBJECT_COLLISION_M <= d <= OBJECT_SUCCESS_M
+          and line_of_sight(robot_xy[0], robot_xy[1], footprint, pose, walls))
+    return ok, d
 
 
 def closest_to_furniture(points, boxes):

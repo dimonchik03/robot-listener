@@ -59,9 +59,9 @@ from robot_eval.metrics import path_length, spl_term
 from robot_eval.objects import (BYSTANDER, BYSTANDER_PARK, OBJECT_COLLISION_M, OBJECT_POINTS,
                                 ROOMS, SCENES, STARTS,
                                 VARIANTS, add_session, chosen_instance, closest_to_furniture,
-                                layout_problems, object_reference, object_success,
+                                layout_problems, line_of_sight, object_success,
                                 scene_poses)
-from robot_eval.planning import OccGrid
+from robot_eval.object_rescore import reference_length
 from robot_eval.scenarios import trial_order
 from robot_msgs.msg import FastStop, TaskEvent, TaskStatus, Transcript
 from robot_msgs.srv import (MockSay, MotionControl, PlaceObject, PlacePerson, RememberLocation,
@@ -95,12 +95,6 @@ def yaw_of(q):
 
 def stamp_s(stamp):
     return stamp.sec + stamp.nanosec * 1e-9
-
-
-def grid_of(msg):
-    i = msg.info
-    return OccGrid(msg.data, i.width, i.height, i.resolution, i.origin.position.x,
-                   i.origin.position.y)
 
 
 def code_fingerprint(src_root):
@@ -463,15 +457,22 @@ class ObjectTrials(Node):
         except OSError:
             return 0
 
-    def place_bystander(self, present):
+    def place_bystander(self, present, attempts=3):
+        """Gazebo's create service times out now and then under load (t3_full2:
+        4 of 128 trials lost to it), so a failed placement is tried again."""
         name, x, y, yaw = BYSTANDER
         if not present:
             x, y = BYSTANDER_PARK
             yaw = 0.0
-        r = self.call(self.person_client, PlacePerson.Request(
-            name=name, x=float(x), y=float(y), yaw=float(yaw)), 60)
-        if not r.ok:
-            raise RuntimeError('placing the bystander failed: %s' % r.detail)
+        detail = ''
+        for _attempt in range(attempts):
+            r = self.call(self.person_client, PlacePerson.Request(
+                name=name, x=float(x), y=float(y), yaw=float(yaw)), 60)
+            if r.ok:
+                return
+            detail = r.detail
+            self.spin_for(1.0)
+        raise RuntimeError('placing the bystander failed: %s' % detail)
 
     def free_robot(self):
         """Before a harness drive: the previous scene may box the robot in (the
@@ -607,10 +608,10 @@ class ObjectTrials(Node):
         success = ok and not collision
         nearest, _d = chosen_instance(end_gt[:2], boxes_world)
         travelled = path_length(points)
-        grid = grid_of(self.map_msg)
-        boxes_map = self.furniture_map(boxes_world)
-        l_ref, _path = object_reference(grid, start_map[:2], boxes_map[target],
-                                        [b for n, b in boxes_map.items() if n != target])
+        # L_ref on the ground-truth grid of apartment.sdf, to the success zone
+        # behind no wall - the same computation the analysis re-scores with.
+        l_ref = reference_length(record['robot_start_gt'][:2], boxes_world[target],
+                                 [b for n, b in boxes_world.items() if n != target])
         goal = None
         if self.status.has_goal:
             g = self.status.goal_pose.pose
@@ -632,7 +633,8 @@ class ObjectTrials(Node):
             false_arrival=final_state == 'ARRIVED' and not success,
             collision=collision, closest_furniture_m=closest, closest_furniture=closest_to,
             final_edge_distance_m=edge, final_nearest_instance=nearest,
-            correct_instance=nearest == target and edge <= 1.0,
+            correct_instance=(nearest == target and edge <= 1.0
+                              and line_of_sight(end_gt[0], end_gt[1], fp, pose)),
             goal_instance=goal_instance, goal_edge_distance_m=goal_edge,
             robot_end_gt=list(end_gt), path_length_m=travelled, reference_length_m=l_ref,
             spl=spl_term(success, l_ref, travelled),
