@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # T1 "come here" series (docs/baseline-comparison-plan.md, table A and A2) on the host:
-#   make trials-series RUN=t1_full1 REPEATS=2 PER_DISTANCE=7 DISTANCES=1,2,3
+#   make trials-series RUN=t1_full1 REPEATS=3 PER_DISTANCE=7 DISTANCES=1,2,3
+#
+# T1_HOME (map frame x,y,yaw_deg) fixes the robot's home for the whole run: the
+# runner drives there before planning and before every trial. Without it the
+# home is wherever make smoke left the robot (by the south wall, few placements).
+# T1_TOUR (x,y,yaw_deg:x,y,yaw_deg:...) is a mapping drive at the start of every
+# session: a fresh SLAM map holds only what the dock sees, and placements in
+# unseen corners would count as unknown floor in the plan and the re-check.
 #
 # Same rules as the T3 and A4 series (scripts/t3_series.sh):
 # - before every stack the host must be free of test runners and builds (one
@@ -27,6 +34,9 @@ SEED=${SEED:-20261114}
 CHUNK=${CHUNK:-24}
 MAX_RETRIES=${MAX_RETRIES:-2}
 VARIANTS=${VARIANTS:-B0,S,ORACLE}
+T1_HOME=${T1_HOME:-}
+T1_TOUR=${T1_TOUR:-}
+HOME_ARG="${T1_HOME:+--home=$T1_HOME} ${T1_TOUR:+--tour=$T1_TOUR}"
 DIR=ros2_ws/logs/experiments/$RUN
 EP=$DIR/episodes.jsonl
 N_VARIANTS=$(echo "$VARIANTS" | tr ',' '\n' | grep -c .)
@@ -133,7 +143,7 @@ print('set aside for a re-run: %s' % ', '.join(sorted(bad)))
 PY
 }
 
-log "series $RUN: distances $DISTANCES x $PER_DISTANCE bearings x $REPEATS repeats x $VARIANTS"
+log "series $RUN: distances $DISTANCES x $PER_DISTANCE bearings x $REPEATS repeats x $VARIANTS, home ${T1_HOME:-as left by smoke}, tour ${T1_TOUR:-none}"
 stalls=0
 while :; do
   need=$(needed)
@@ -142,7 +152,7 @@ while :; do
   fi
   before=$(record_count)
   fresh_stack || { log "no healthy stack, stopping"; exit 1; }
-  make trials ARGS="--distances $DISTANCES --per-distance $PER_DISTANCE --repeats $REPEATS --seed $SEED --variants $VARIANTS --run-id $RUN --resume --limit $CHUNK" \
+  make trials ARGS="--distances $DISTANCES --per-distance $PER_DISTANCE --repeats $REPEATS --seed $SEED --variants $VARIANTS $HOME_ARG --run-id $RUN --resume --limit $CHUNK" \
     || log "runner exited non-zero (errors are recorded per trial)"
   set_aside
   after=$(record_count)

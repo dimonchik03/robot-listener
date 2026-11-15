@@ -38,6 +38,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import sys
 import time
 import uuid
@@ -47,10 +48,13 @@ from pathlib import Path
 
 import rclpy
 import tf2_ros
+from ament_index_python.packages import get_package_share_directory
+from builtin_interfaces.msg import Duration as DurationMsg
 from builtin_interfaces.msg import Time as TimeMsg
-from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, TransformStamped, Twist
+from geometry_msgs.msg import (Point, PoseStamped, PoseWithCovarianceStamped, TransformStamped,
+                               Twist)
 from lifecycle_msgs.srv import GetState
-from nav2_msgs.action import NavigateToPose
+from nav2_msgs.action import DriveOnHeading, NavigateToPose, Spin
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rcl_interfaces.msg import Parameter as ParameterMsg
 from rcl_interfaces.msg import ParameterType, ParameterValue
@@ -92,6 +96,17 @@ IDLE_STATES = {'IDLE', 'ARRIVED', 'CANCELED', 'FAILED'}
 # matter: the person is placed relative to the robot's actual pose.
 HOME_TOL_XY = 0.30
 HOME_TOL_YAW = 0.30
+# Nav2 now and then gives up on the way home ("Failed to make progress") and the
+# next goal from the same pose gets there (t1_full1, sessions 2-3): retry more.
+HOME_ATTEMPTS = 4
+HEADING_TOL_FINE = math.radians(2.0)   # the harness turns onto the start heading
+START_ALONG_TOL = 0.03                 # m; then drives the offset along it out
+# Harness moves (home, tour) use the stock tree with its recoveries (clear the
+# costmaps, spin, back up): the system's bounded tree only waits 2 s, and a
+# robot that stopped between the person and the mid obstacle never got out.
+# The measured goals keep the system's own tree (default_nav_to_pose_bt_xml).
+STOCK_BT = os.path.join(get_package_share_directory('nav2_bt_navigator'), 'behavior_trees',
+                        'navigate_to_pose_w_replanning_and_recovery.xml')
 SCAN_WINDOW_HALF_S = 0.35
 BUFFER_S = 15.0
 TRAJ_DECIMATE_S = 0.2
@@ -170,6 +185,8 @@ class TrialRunner(Node):
         self.cmd = Twist()
         self.clock = None
         self.speaking = False
+        self.person_parked = False
+        self.start_goal = None       # the plan's start pose, once the plan is known
         self.scans = deque()
         self.scan_count = 0
         self.doa_raw = deque()
@@ -236,6 +253,8 @@ class TrialRunner(Node):
                 SetParameters, '/acoustic_grounder/set_parameters'),
         }
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self.spin_client = ActionClient(self, Spin, 'spin')
+        self.drive_client = ActionClient(self, DriveOnHeading, 'drive_on_heading')
         self.heartbeat = self.create_publisher(String, '/motion/heartbeat', 10)
         self.stop_pub = self.create_publisher(FastStop, '/fast_stop', 10)
         self.tf_buffer = tf2_ros.Buffer(cache_time=rclpy.duration.Duration(seconds=30.0))
@@ -359,6 +378,14 @@ class TrialRunner(Node):
             self.home = self.map_pose()
         self.park_person()
 
+    def wait_fresh_map(self, timeout=15.0):
+        """Wait for a /map newer than the current one (SLAM updates every 2 s)."""
+        old = self.map_msg
+        try:
+            self.wait(lambda: self.map_msg is not old, timeout, 'fresh SLAM map')
+        except TimeoutError:
+            self.get_logger().warn('no fresh map within %.0f s; planning on the last one' % timeout)
+
     def ensure_idle(self):
         self.wait(lambda: self.status is not None and self.status.state in IDLE_STATES,
                   30, 'task manager idle')
@@ -405,6 +432,7 @@ class TrialRunner(Node):
             raise RuntimeError('noise profile refused')
 
     def place_person(self, x, y, yaw):
+        self.person_parked = False
         response = self.call(self.place_client, PlacePerson.Request(
             name='person', x=float(x), y=float(y), yaw=float(yaw)), 60)
         if not response.ok:
@@ -412,7 +440,9 @@ class TrialRunner(Node):
         return response.confirmed
 
     def park_person(self):
+        self.person_parked = False
         self.place_person(PARK_XY[0], PARK_XY[1], 0.0)
+        self.person_parked = True
 
     def say(self, text):
         self.wait(lambda: not self.speaking, 20, 'robot voice idle')
@@ -431,13 +461,102 @@ class TrialRunner(Node):
             task_id=self.status.task_id, request_id=uuid.uuid4().hex, command=command))
 
     def go_home(self):
-        """Harness-only repositioning between episodes, never measured."""
-        for attempt in range(2):
+        """Harness-only repositioning between episodes, never measured. True when home.
+
+        Nav2 parks within its goal tolerance (0.12 m, 0.22 rad), on either side of
+        home depending on the approach: starts varied by 0.2 m and 168-182 deg
+        (t1_full1, sessions 1-5), and the person, placed relative to the robot,
+        moved up to 0.5 m at 3 m - into the furniture clearance the plan had
+        checked. So the harness then turns onto the plan's heading and drives the
+        offset along it out, both through Nav2's own behaviours.
+        """
+        if not self.go_to(self.home, 'home'):
+            return False
+        start = self.start_goal or self.home
+        self.align_heading(start[2])
+        if self.start_goal is not None:
+            self.align_along(start)
+        return True
+
+    def align_heading(self, yaw_goal):
+        _x, _y, yaw = self.map_pose()
+        err = math.atan2(math.sin(yaw_goal - yaw), math.cos(yaw_goal - yaw))
+        if abs(err) <= HEADING_TOL_FINE:
+            return
+        goal = Spin.Goal()
+        goal.target_yaw = float(err)
+        goal.time_allowance = DurationMsg(sec=15)
+        self.run_behavior(self.spin_client, goal, 'turn onto the start heading', 25)
+
+    def align_along(self, start):
+        x, y, yaw = self.map_pose()
+        along = (start[0] - x) * math.cos(yaw) + (start[1] - y) * math.sin(yaw)
+        if abs(along) <= START_ALONG_TOL:
+            return
+        goal = DriveOnHeading.Goal()
+        goal.target = Point(x=float(along), y=0.0, z=0.0)
+        goal.speed = math.copysign(0.08, along)
+        goal.time_allowance = DurationMsg(sec=15)
+        self.run_behavior(self.drive_client, goal, 'drive onto the start', 25)
+
+    def run_behavior(self, client, goal, label, timeout):
+        """One Nav2 behaviour (spin, drive on heading) under the harness lease."""
+        if not client.wait_for_server(timeout_sec=5.0):
+            self.get_logger().warn('%s: behaviour server unavailable' % label)
+            return False
+        token = 'eval-adjust-' + uuid.uuid4().hex[:12]
+        if not self.call(self.motion_client,
+                         MotionControl.Request(mode='AUTO', token=token)).accepted:
+            raise RuntimeError('motion gate refused the harness lease')
+        beat = [0.0]
+
+        def heartbeat():
+            now = time.monotonic()
+            if now - beat[0] >= 0.1:
+                self.heartbeat.publish(String(data=token))
+                beat[0] = now
+
+        done = False
+        try:
+            sent = client.send_goal_async(goal)
+            self.wait(sent.done, 10, '%s: response' % label, each=heartbeat)
+            handle = sent.result()
+            if handle is None or not handle.accepted:
+                self.get_logger().warn('%s: refused' % label)
+                return False
+            result = handle.get_result_async()
+            try:
+                self.wait(result.done, timeout, '%s: result' % label, each=heartbeat)
+                done = True
+            except TimeoutError:
+                self.get_logger().warn('%s: timed out; cancelling' % label)
+                handle.cancel_goal_async()
+                self.spin_for(1.0)
+        finally:
+            self.call(self.motion_client, MotionControl.Request(mode='STOPPED', token=''))
+        self.wait(self.stopped, 10, 'stopped after: %s' % label)
+        self.spin_for(0.3)
+        return done
+
+    def tour(self, waypoints):
+        """Harness-only mapping drive at the start of a session, never measured.
+
+        A home robot knows its whole flat; a fresh SLAM map holds only what the
+        lidar saw from the dock, so person placements in unseen corners count
+        as unknown floor - in the plan and in the per-trial re-check alike.
+        """
+        for k, pose in enumerate(waypoints, start=1):
+            self.go_to(pose, 'tour %d' % k)
+        self.go_home()
+        self.wait_fresh_map()
+
+    def go_to(self, pose, label):
+        for attempt in range(HOME_ATTEMPTS):
             x, y, yaw = self.map_pose()
-            hx, hy, hyaw = self.home
+            hx, hy, hyaw = pose
             if math.hypot(x - hx, y - hy) <= HOME_TOL_XY and \
                     abs(math.atan2(math.sin(yaw - hyaw), math.cos(yaw - hyaw))) <= HOME_TOL_YAW:
-                return
+                return True
             self.ensure_idle()
             if not self.nav.wait_for_server(timeout_sec=15.0):
                 raise RuntimeError('navigate_to_pose unavailable')
@@ -460,18 +579,31 @@ class TrialRunner(Node):
                 goal.pose.pose.position.x, goal.pose.pose.position.y = hx, hy
                 goal.pose.pose.orientation.z = math.sin(hyaw / 2.0)
                 goal.pose.pose.orientation.w = math.cos(hyaw / 2.0)
+                goal.behavior_tree = STOCK_BT
                 sent = self.nav.send_goal_async(goal)
-                self.wait(sent.done, 10, 'home goal response', each=heartbeat)
+                self.wait(sent.done, 10, '%s goal response' % label, each=heartbeat)
                 handle = sent.result()
                 if handle is None or not handle.accepted:
-                    raise RuntimeError('home goal rejected')
+                    raise RuntimeError('%s goal rejected' % label)
                 result = handle.get_result_async()
-                self.wait(result.done, 120, 'home goal result', each=heartbeat)
+                try:
+                    self.wait(result.done, 120, '%s goal result' % label, each=heartbeat)
+                except TimeoutError:
+                    # bt_navigator does not preempt a goal running another tree:
+                    # a harness goal left behind would block the manager's goals.
+                    self.get_logger().warn('%s goal timed out; cancelling' % label)
+                    cancel = handle.cancel_goal_async()
+                    try:
+                        self.wait(cancel.done, 10, '%s goal cancel' % label)
+                        self.wait(result.done, 20, '%s goal end' % label)
+                    except TimeoutError:
+                        pass
             finally:
                 self.call(self.motion_client, MotionControl.Request(mode='STOPPED', token=''))
-            self.wait(self.stopped, 10, 'stopped at home')
+            self.wait(self.stopped, 10, 'stopped at %s' % label)
             self.spin_for(0.5)
-        self.get_logger().warn('home pose not reached within tolerance; continuing')
+        self.get_logger().warn('%s pose not reached within tolerance' % label)
+        return False
 
     # -- recording ---------------------------------------------------------------
 
@@ -537,7 +669,15 @@ class TrialRunner(Node):
         capture_only = variant == 'capture'
 
         if not capture_only:
-            self.go_home()
+            # Every trial parks its person on the way out; only a park that failed
+            # (Gazebo's remove-and-create timing out) leaves one on the floor. And
+            # never start a trial away from home: its placement would be checked
+            # from the wrong pose (t1_full1, sessions 2-3).
+            if not self.person_parked:
+                self.park_person()
+            if not self.go_home():
+                record.update(skipped=True, skip_reason='home_not_reached')
+                return record
             self.ensure_idle()
             self.set_modes(VARIANTS[variant])
         self.wait(self.stopped, 15, 'robot stopped before the trial')
@@ -547,6 +687,11 @@ class TrialRunner(Node):
         try:
             robot_gt = self.gt_pose()
             offset = self.offset()
+            # Distance and bearing are the controlled factors, so the person is
+            # placed relative to where the robot actually parked (Nav2 stops
+            # within ~0.1 m of home). A person fixed in the world instead would
+            # turn that parking noise into the scenario's distance: at 1 m the
+            # robot then sometimes starts inside the 0.3-0.9 m band (no SPL).
             px, py, pyaw = relative_pose(robot_gt, scenario['distance'],
                                          math.radians(scenario['bearing_deg']))
             grid = self.scene_grid()
@@ -559,6 +704,11 @@ class TrialRunner(Node):
             confirmed = self.place_person(px, py, pyaw)
             person_gt = (confirmed.position.x, confirmed.position.y)
             person_map = offset.to_map(*person_gt)[:2]
+            dx, dy = person_gt[0] - robot_gt[0], person_gt[1] - robot_gt[1]
+            heading = math.atan2(dy, dx) - robot_gt[2]
+            record.update(distance_actual=math.hypot(dx, dy),
+                          bearing_actual_deg=math.degrees(math.atan2(math.sin(heading),
+                                                                     math.cos(heading))))
             self.spin_for(1.0)        # scans and costmap see the person
 
             start_map = self.map_pose()
@@ -592,6 +742,13 @@ class TrialRunner(Node):
         deadline = wall0 + self.args.episode_timeout
         utterances, first_end, timed_out = [], None, False
         task_id = None
+        # The scripted user (docs/baseline-comparison-plan.md, section 4): up to
+        # MAX_UTTERANCES phrases, repeated while the robot has NOT come - judged
+        # by looking at it (ground truth), so a claimed arrival far away gets a
+        # re-call too, the same for every variant. A re-call after a terminal
+        # task opens a new task; every task of the episode is kept.
+        task_ids, claims, satisfied_at = [], [], None
+        expect_new = False
         phrase = PHRASE
         try:
             while True:
@@ -611,20 +768,25 @@ class TrialRunner(Node):
                 # (an 'accepted' event) and the latched status caught up with it.
                 try:
                     self.wait(lambda: len(self.accepted_events()) > accepted_before or (
-                        task_id is not None and self.status.task_id == task_id
+                        not expect_new and task_id is not None
+                        and self.status.task_id == task_id
                         and self.status.state in TERMINAL),
                         8, 'phrase accepted by the task manager')
                 except TimeoutError:
                     utterances[-1]['ignored'] = True
-                    if task_id is None:
-                        break          # not even a task: nothing to wait for
+                    if task_id is None or expect_new:
+                        break          # no task took the phrase: nothing to wait for
                 if len(self.accepted_events()) > accepted_before:
                     event = self.accepted_events()[-1]
                     task_id = event.task_id
+                    if task_id not in task_ids:
+                        task_ids.append(task_id)
                     utterances[-1]['attempt'] = event.attempt_id
+                    utterances[-1]['task'] = task_id
                     self.wait(lambda: self.status.task_id == event.task_id
                               and self.status.attempt_id == event.attempt_id,
                               5, 'status of the new attempt')
+                expect_new = False
                 remaining = max(1.0, deadline - time.monotonic())
                 try:
                     self.wait(lambda: self.status.state in TERMINAL or (
@@ -633,14 +795,22 @@ class TrialRunner(Node):
                 except TimeoutError:
                     timed_out = True
                     break
-                if self.status.state in TERMINAL:
+                # The user looks: has the robot come?
+                gt = self.gt_pose()
+                here = come_here_success(gt[:2], gt[2], person_gt)[0]
+                if self.status.state == 'ARRIVED':
+                    claims.append({'k': k, 'in_zone': bool(here)})
+                if here:
+                    satisfied_at = self.clock
                     break
                 if len(utterances) >= self.args.max_utterances:
                     break
                 self.spin_for(USER_REACTION_S)
                 if self.status.state in TERMINAL:
-                    break
-                phrase = REFINE_PHRASE if self.status.reason == 'staged_listen' else PHRASE
+                    expect_new = True      # "arrived" elsewhere or gave up: call again
+                    phrase = PHRASE
+                else:
+                    phrase = REFINE_PHRASE if self.status.reason == 'staged_listen' else PHRASE
             if task_id is not None and self.status.state not in TERMINAL:
                 # Out of phrases or out of time: the user gives up.
                 try:
@@ -661,9 +831,9 @@ class TrialRunner(Node):
         final_reason = self.status.reason if task_id is not None else 'phrase_ignored'
         events = [{'sim': sim, 'wall': round(wall - wall0, 3), 'kind': e.kind,
                    'state': e.state, 'reason': e.reason, 'detail': e.detail,
-                   'attempt': e.attempt_id}
+                   'attempt': e.attempt_id, 'task': e.task_id}
                   for sim, wall, e in self.events[events_from:]
-                  if task_id is not None and e.task_id == task_id]
+                  if e.task_id in task_ids]
         arrived_sim = next((e['sim'] for e in reversed(events) if e['kind'] == 'arrived'), None)
         points = [(x, y) for t, x, y, _yaw in self.traj if first_end is None or t >= first_end - 0.05]
         travelled = path_length(points)
@@ -682,17 +852,27 @@ class TrialRunner(Node):
         traj_path.write_text(json.dumps(decimated))
 
         record.update(
-            task_id=task_id, final_state=final_state,
+            task_id=task_id, task_ids=task_ids, final_state=final_state,
             final_reason=final_reason, timed_out=timed_out,
             n_utterances=len(utterances), utterances=utterances,
             success=success, success_at_1=success and len(utterances) == 1,
-            false_arrival=final_state == 'ARRIVED' and not success,
+            # Every "arrived" the robot claimed away from the person counts, also
+            # when the user's re-call then brought it to them.
+            arrival_claims=claims,
+            false_arrival=any(not c['in_zone'] for c in claims),
+            false_arrivals=sum(1 for c in claims if not c['in_zone']),
+            time_to_user_satisfied_s=(satisfied_at - first_end
+                                      if satisfied_at is not None and first_end is not None
+                                      else None),
             collision=collision, closest_approach_m=closest,
             final_distance_m=final_d, final_heading_error_deg=math.degrees(final_h),
             robot_end_gt=list(end_gt), path_length_m=travelled,
             reference_length_m=l_ref, spl=spl_term(success, l_ref, travelled),
+            # The last "arrived" counts only when it was at the person: after a
+            # false claim and a re-call it is the re-call's arrival.
             time_to_arrival_s=(arrived_sim - first_end
-                               if arrived_sim is not None and first_end is not None else None),
+                               if arrived_sim is not None and first_end is not None
+                               and claims and claims[-1]['in_zone'] else None),
             wall_s=round(time.monotonic() - wall0, 2),
             active_elapsed_s=self.status.active_elapsed,
             motion_elapsed_s=self.status.motion_elapsed,
@@ -700,9 +880,9 @@ class TrialRunner(Node):
             online_bearings=[{'attempt': m.attempt_id, 'azimuth_deg': math.degrees(m.azimuth_base_rad),
                               'sigma_deg': math.degrees(m.sigma_rad), 'n': m.n_frames,
                               'quality': m.quality}
-                             for m in self.doa_utts[utts_from:] if m.task_id == task_id],
+                             for m in self.doa_utts[utts_from:] if m.task_id in task_ids],
             online_grounding=[{'attempt': m.attempt_id, 'status': m.status, 'detail': m.detail}
-                              for m in self.groundings[ground_from:] if m.task_id == task_id],
+                              for m in self.groundings[ground_from:] if m.task_id in task_ids],
         )
 
     # -- session -----------------------------------------------------------------
@@ -752,6 +932,9 @@ def main():
     parser.add_argument('--max-utterances', type=int, default=3)
     parser.add_argument('--episode-timeout', type=float, default=150.0, help='wall seconds')
     parser.add_argument('--home', default='', help='x,y,yaw_deg in map frame (default: current)')
+    parser.add_argument('--tour', default='',
+                        help='mapping drive before the session, map frame: '
+                             'x,y,yaw_deg:x,y,yaw_deg:... (then home)')
     parser.add_argument('--limit', type=int, default=0, help='stop after N trials')
     parser.add_argument('--run-id', default='')
     parser.add_argument('--out', default='/ws/logs/experiments')
@@ -781,6 +964,9 @@ def main():
     exit_code = 0
     try:
         node.initialize()
+        if args.tour:
+            node.tour([(x, y, math.radians(yaw)) for x, y, yaw in
+                       (parse_list(p) for p in args.tour.split(':') if p.strip())])
         grid = node.scene_grid()
         mic = node.map_pose('mic_array_frame')
         # A series runs in sessions on fresh stacks (scripts/t1_series.sh): the
@@ -789,15 +975,33 @@ def main():
         previous = None
         if args.resume and scenarios_path.exists():
             previous = json.loads(scenarios_path.read_text())
+        plan_pose = node.home
         if previous and previous.get('scenarios'):
             scenarios, rejected = previous['scenarios'], previous.get('rejected', [])
+            plan_pose = tuple(previous.get('plan_pose_map') or node.home)
         else:
-            scenarios, rejected = generate(grid, node.home, mic[:2],
+            if args.home:
+                # Plan from where the trials start: the pose Nav2 actually parks
+                # the robot in (within its goal tolerance of home, ~0.1 m off) and
+                # the microphone there, on a map that has seen the floor around
+                # it (the robot is elsewhere after make smoke). Every trial places
+                # the person relative to the parked pose, so a plan made from the
+                # nominal home would misjudge the clearance by that offset.
+                node.go_home()
+                node.wait_fresh_map()
+                grid = node.scene_grid()
+                mic = node.map_pose('mic_array_frame')
+                plan_pose = node.map_pose()
+            scenarios, rejected = generate(grid, plan_pose, mic[:2],
                                            parse_list(args.distances),
                                            parse_bearings(args.bearings), args.per_distance,
                                            args.seed)
+        # Every trial starts at the plan's pose: the placements were checked from
+        # it (t1_full1 planned at 176.3 deg, before the harness adjusted starts).
+        node.start_goal = tuple(plan_pose)
         plan = {'run_id': run_id, 'created_utc': datetime.now(timezone.utc).isoformat(),
                 'args': vars(args), 'home_map': list(node.home),
+                'plan_pose_map': list(plan_pose),
                 'code_sha256': code_fingerprint(args.src), 'variants': variants,
                 'sigmas': sigmas, 'scenarios': scenarios, 'rejected': rejected}
         plan, reused = continue_plan(previous, plan)

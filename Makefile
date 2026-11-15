@@ -198,10 +198,17 @@ trials:
 
 # The whole T1 series (scripts/t1_series.sh): a fresh stack every 24 episodes,
 # the first session's scenarios kept for the run, a failed block re-run whole.
-#   make trials-series RUN=t1_full1 REPEATS=2 PER_DISTANCE=7 DISTANCES=1,2,3
+# HOME_POSE (map frame x,y,yaw_deg): the robot stands in the kitchen doorway
+# facing the living room - the pose with the most valid placements at 1/2/3 m
+# in this 6 x 5 m flat (dry-run plans, docs/test-cases.md). TOUR: mapping drive
+# through the living room at the start of every session, then home.
+#   make trials-series RUN=t1_full1 REPEATS=3 PER_DISTANCE=7 DISTANCES=1,2,3
 trials-series:
-	RUN=$(RUN) REPEATS=$(or $(REPEATS),2) PER_DISTANCE=$(or $(PER_DISTANCE),7) \
-	  DISTANCES=$(or $(DISTANCES),1$(comma)2$(comma)3) scripts/t1_series.sh
+	RUN=$(RUN) REPEATS=$(or $(REPEATS),3) PER_DISTANCE=$(or $(PER_DISTANCE),7) \
+	  DISTANCES=$(or $(DISTANCES),1$(comma)2$(comma)3) \
+	  T1_HOME=$(or $(HOME_POSE),1.75$(comma)0.05$(comma)180) \
+	  T1_TOUR=$(or $(TOUR),0$(comma)-0.2$(comma)0:-0.75$(comma)-0.2$(comma)0:0$(comma)0.8$(comma)0) \
+	  scripts/t1_series.sh
 
 # T3 / A3: "find the object" with V0 memory, V1 RGB+lidar, V2 RGB-D and the
 # oracle on fixed scenes (robot_eval/objects.py). Teaches the places once per
