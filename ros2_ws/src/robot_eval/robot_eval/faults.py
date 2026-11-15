@@ -266,6 +266,31 @@ def onset_time(record, traj, prop_footprint):
     return None
 
 
+def map_damage(record):
+    """How far the robot's map moved under it during the episode.
+
+    The taught place, a fixed point of the map, is placed in the world with the
+    gt->map offset at the start and at the end of the episode; a robot that
+    pushes against an obstacle with slipping wheels feeds SLAM false odometry
+    and the whole map turns (A4 pilot: 52 deg after 27 s against the pane).
+    """
+    start, end = record.get('offset'), record.get('offset_end')
+    goal = record.get('goal_map')
+    if not (start and end and goal):
+        return {'map_shift_m': None, 'map_turn_deg': None}
+
+    def to_world(offset, x, y):
+        tx, ty, a = offset
+        c, s = math.cos(a), math.sin(a)
+        dx, dy = x - tx, y - ty
+        return c * dx + s * dy, -s * dx + c * dy
+
+    p0 = to_world(start, goal[0], goal[1])
+    p1 = to_world(end, goal[0], goal[1])
+    return {'map_shift_m': math.hypot(p1[0] - p0[0], p1[1] - p0[1]),
+            'map_turn_deg': abs(math.degrees(wrap(end[2] - start[2])))}
+
+
 # The system's own last word before the harness cleaned up: Nav2 gave up (M0),
 # or the monitor stopped and asked the user / failed the task (M1).
 GAVE_UP_STATES = {'M0': frozenset(('ABORTED',)), 'M1': frozenset(('FAILED', 'WAITING_USER'))}
@@ -305,12 +330,20 @@ def score(record, traj, odom, cmds, prop_footprint=None):
         out.update(onset_sim=t_on, fault_acted=fault != 'none')
         t_from = t_on if t_on is not None else t_cmd
     t_end = record.get('end_sim')
+    voice_user = None
     if arm == 'M1':
         events = record.get('events', [])
         handover = handover_m1(events, t_from) if t_from is not None else None
         signal = signal_m1(events, t_from) if t_from is not None else None
-        user = first_after(record.get('voice_text', []), t_from,
-                           lambda v: problem_text(v['text'])) if t_from is not None else None
+        user = None
+        if t_from is not None and record.get('channel'):
+            # What the panel showed / said (fault_trials.VoiceListener).
+            text_s, voice_s = first_problem_message(message_rows(record), t_from)
+            user = None if text_s is None else t_from + text_s
+            voice_user = None if voice_s is None else t_from + voice_s
+        elif t_from is not None:
+            user = first_after(record.get('voice_text', []), t_from,
+                               lambda v: problem_text(v['text']))
     else:
         attempts = record.get('attempts', [])
         handover = handover_m0(attempts, t_from) if t_from is not None else None
@@ -318,7 +351,9 @@ def score(record, traj, odom, cmds, prop_footprint=None):
             if t_from is not None else None
         user = handover     # a plain client can only pass on the result
     rel = (lambda t: None if t is None or t_from is None else t - t_from)
-    out.update(t_signal_s=rel(signal), t_user_s=rel(user), t_handover_s=rel(handover))
+    out.update(t_signal_s=rel(signal), t_user_s=rel(user), t_user_voice_s=rel(voice_user),
+               t_handover_s=rel(handover))
+    out.update(map_damage(record))
     # "Wasted" motion: what the robot did between the fault and handing over
     # (to the end of the episode if it never handed over).
     stop_at = handover if handover is not None else t_end
@@ -500,6 +535,8 @@ def summarize(rows):
         'turned': [e.get('turned_after_fault_rad') for e in rows],
         'slip': [e.get('slip_after_fault_m') for e in rows],
         'push': [e.get('push_s') for e in rows],
+        'user_voice': [e.get('t_user_voice_s') for e in rows],
+        'map_shift': [e.get('map_shift_m') for e in rows],
         'commands': [e.get('n_commands') for e in rows],
     }
 
@@ -528,24 +565,32 @@ def fault_markdown(episodes):
              'Час — секунди симуляції від початку дії збою (без збою — від команди). '
              'Медіана (p95). «Передача рішення» — робот зупинився й повідомив, '
              'що не впорався (M0 — перший неуспішний результат дії Nav2). '
-             'Не передав до кінця епізоду — у дужках «ніколи».', '',
+             'Не передав до кінця епізоду — у дужках «ніколи»; без збою тут — хибні тривоги. '
+             '«Зсув карти» — наскільки навчена ціль з\'їхала у світі за епізод '
+             '(SLAM повірив одометрії коліс, що буксували).', '',
              '| Збій | Варіант | Правильний результат | Хибне «прибув» | '
              'Передача рішення, с | Перший сигнал, с | Перше повідомлення, с | '
-             'Рух після збою, м | Поворот після збою, ° | Буксування, м | Штовхав, с | Команд |',
-             '|---|---|---|---|---|---|---|---|---|---|---|---|']
+             'Рух після збою, м | Поворот після збою, ° | Буксування, м | Штовхав, с | '
+             'Зсув карти, м | Команд |',
+             '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
     for fault in FAULTS:
         for arm in ARMS:
             group = [e for e in rows if e['fault'] == fault and e['variant'] == arm]
             if not group:
                 continue
             s = summarize(group)
-            never = ' (ніколи: %d)' % s['handover_censored'] if s['handover_censored'] else ''
             turned_deg = [None if v is None else math.degrees(v) for v in s['turned']]
-            lines.append('| %s | %s | %s | %d | %s%s | %s | %s | %s | %s | %s | %s | %s |' % (
+            if fault == 'none':
+                handover = 'хибні тривоги: %d' % (s['n'] - s['handover_censored'])
+            else:
+                handover = _fmt_med(s['t_handover']) + (
+                    ' (ніколи: %d)' % s['handover_censored'] if s['handover_censored'] else '')
+            lines.append('| %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
                 FAULT_LABELS[fault], arm, _fmt_pct(s['correct'], s['n']), s['false_arrival'],
-                _fmt_med(s['t_handover']), never, _fmt_med(s['t_signal']),
+                handover, _fmt_med(s['t_signal']),
                 _fmt_med(s['t_user']), _fmt_med(s['moved'], 2), _fmt_med(turned_deg, 0),
-                _fmt_med(s['slip'], 2), _fmt_med(s['push']), _fmt_med(s['commands'], 0)))
+                _fmt_med(s['slip'], 2), _fmt_med(s['push']), _fmt_med(s['map_shift'], 2),
+                _fmt_med(s['commands'], 0)))
     tests = []
     for fault in FAULTS:
         p = paired_handover(episodes, fault)

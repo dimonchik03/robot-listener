@@ -1,8 +1,10 @@
+comma := ,
+
 .PHONY: image ws up sim down shell status slam nav teleop teleop-classic \
         map-save topics say place-person person-clear locations test smoke \
         gui gui-stop screenshot feedback tts-model monitor-smoke recovery-smoke \
         trials replay analyze scenario-smoke eval-commands vision-assets \
-        object-trials fault-trials
+        object-trials fault-trials fault-series
 
 # The image must match the host CPU: Gazebo under x86 emulation on Apple
 # Silicon is unusably slow, and a workspace built for one architecture does not
@@ -205,6 +207,13 @@ object-trials:
 # door (robot_eval/faults.py). `make analyze RUN=<run_id>` writes table D.
 fault-trials:
 	docker compose exec -T sim /entrypoint.sh ros2 run robot_eval fault_trials.py $(ARGS)
+
+# The whole A4 series: door faults in chunks, every glass episode on a fresh
+# stack (scripts/a4_series.sh). Hours of full load - one heavy job at a time.
+#   make fault-series RUN=a4_full1 REPEATS=3 STARTS=north,west
+fault-series:
+	RUN=$(RUN) REPEATS=$(or $(REPEATS),3) STARTS=$(or $(STARTS),north$(comma)west) \
+	  scripts/a4_series.sh
 
 # Offline ladder A2.0-A2.3 on the recorded inputs of a run; plain host python.
 #   make replay RUN=<run_id>

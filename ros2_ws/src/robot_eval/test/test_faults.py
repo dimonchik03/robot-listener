@@ -284,3 +284,32 @@ def test_messages_table_counts_cut_lines():
     assert '| 5 | 4/5' in text
     assert 'cut:new_attempt — 1' in text
     assert faults.messages_markdown([base_record('none', 'M0')]) == ''
+
+
+def test_map_damage_moves_the_taught_place():
+    record = {'offset': [0.5, 1.8, 0.0], 'offset_end': [0.5, 1.8, 0.0], 'goal_map': [2.5, 1.3, 1.6]}
+    assert faults.map_damage(record) == {'map_shift_m': 0.0, 'map_turn_deg': 0.0}
+    record['offset_end'] = [0.5, 1.8, math.radians(52.0)]
+    d = faults.map_damage(record)
+    assert abs(d['map_turn_deg'] - 52.0) < 1e-9
+    # The taught place sits r = |(2.0, -0.5)| from the offset's origin: a 52 deg
+    # turn of the map moves it along a chord 2 r sin(26 deg) ~ 1.81 m.
+    r = math.hypot(2.5 - 0.5, 1.3 - 1.8)
+    assert abs(d['map_shift_m'] - 2.0 * r * math.sin(math.radians(26.0))) < 1e-9
+    assert faults.map_damage({'offset': [0, 0, 0]}) == {'map_shift_m': None, 'map_turn_deg': None}
+
+
+def test_score_takes_first_message_times_from_the_panel_channel():
+    events, channel = channel_episode()
+    record = base_record('permanent', 'M1', arrival_claimed=False, final_state='WAITING_USER',
+                         robot_end_gt=[0.6, -1.6, 0.0], events=events, channel=channel,
+                         prop_events=[{'sim': 110.0, 'what': 'placed', 'prop': 'barrier_1'}],
+                         commands=[{'k': 1, 'sim': 99.0}], end_sim=170.0,
+                         offset=[0.5, 1.8, 0.0], offset_end=[0.5, 1.8, 0.0],
+                         goal_map=[2.5, 1.3, 1.6])
+    s = faults.score(record, [(99.0, 0.0, 0.0, 0.0), (170.0, 0.0, 0.0, 0.0)], [], [],
+                     furniture.prop_footprint(LAYOUT, 'barrier_1'))
+    assert s['onset_sim'] == 110.0 and s['correct_outcome']
+    assert abs(s['t_user_s'] - 10.02) < 1e-9 and abs(s['t_user_voice_s'] - 14.0) < 1e-9
+    assert s['t_signal_s'] == 10.0 and abs(s['t_handover_s'] - 50.4) < 1e-9
+    assert s['map_shift_m'] == 0.0

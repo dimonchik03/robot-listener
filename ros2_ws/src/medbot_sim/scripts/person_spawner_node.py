@@ -45,7 +45,9 @@ PLACE_TIMEOUT_S = 3.0
 # Let at least three lidar revolutions happen at the new position before the
 # caller is allowed to fire an utterance.
 SETTLE_S = 0.4
-GZ_TIMEOUT_MS = 3000
+# Under the full trial load (camera, detector, Nav2) a create can take > 3 s;
+# the A4 pilot 2026-11-15 lost a barrier placement to a 3 s timeout.
+GZ_TIMEOUT_MS = 8000
 # Gazebo may still be loading when this node starts; furniture waits that long
 # for the world's create service before giving up.
 STARTUP_WAIT_S = 90.0

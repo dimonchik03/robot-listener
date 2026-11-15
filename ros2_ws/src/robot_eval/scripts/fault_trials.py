@@ -44,6 +44,7 @@ from pathlib import Path
 import rclpy
 import tf2_ros
 from action_msgs.msg import GoalStatus
+from action_msgs.srv import CancelGoal
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, TransformStamped, Twist
 from lifecycle_msgs.srv import GetState
@@ -256,6 +257,7 @@ class FaultTrials(Node):
         self.prop_log = []
         self.prop_at_door = {}
         self.goal_map = None
+        self.goal_world = None      # fixed when taught: SLAM drift must not move the target
         self.lease = None
         self.last_beat = 0.0
         self.fault = None
@@ -302,6 +304,11 @@ class FaultTrials(Node):
             self.create_client(ClearEntireCostmap,
                                '/local_costmap/clear_entirely_local_costmap')]
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        # Cancels every navigate_to_pose goal (empty goal info). bt_navigator will
+        # not preempt a goal running another behaviour tree: a stock-tree goal
+        # left by an M0 episode that failed blocked every later goal (pilot 1).
+        self.cancel_all_client = self.create_client(CancelGoal,
+                                                    '/navigate_to_pose/_action/cancel_goal')
         self.heartbeat = self.create_publisher(String, '/motion/heartbeat', 10)
         self.stop_pub = self.create_publisher(FastStop, '/fast_stop', 10)
         self.tf_buffer = tf2_ros.Buffer()
@@ -445,6 +452,14 @@ class FaultTrials(Node):
         return self.call(self.control_client, TaskControl.Request(
             task_id=self.status.task_id, request_id=uuid.uuid4().hex, command=command))
 
+    def cancel_navigation(self):
+        """No navigate_to_pose goal may outlive an episode or a harness drive."""
+        try:
+            self.call(self.cancel_all_client, CancelGoal.Request(), 10)
+        except (RuntimeError, TimeoutError):
+            pass
+        self.spin_for(0.3)
+
     def take_lease(self, prefix):
         token = prefix + uuid.uuid4().hex[:12]
         if not self.call(self.motion_client,
@@ -477,6 +492,7 @@ class FaultTrials(Node):
                     abs(math.atan2(math.sin(yaw - hyaw), math.cos(yaw - hyaw))) <= tol_yaw:
                 return True
             self.ensure_idle()
+            self.cancel_navigation()
             if not self.nav.wait_for_server(timeout_sec=15.0):
                 raise RuntimeError('navigate_to_pose unavailable')
             self.take_lease('eval-a4-drive-')
@@ -514,11 +530,18 @@ class FaultTrials(Node):
     def prop_footprint(self, name):
         return furniture.prop_footprint(self.layout, name)
 
-    def place_prop(self, name, pose):
-        r = self.call(self.place_client, PlaceObject.Request(
-            name=name, x=float(pose[0]), y=float(pose[1]), yaw=float(pose[2])), 60)
-        if not r.ok:
-            raise RuntimeError('placing %s failed: %s' % (name, r.detail))
+    def place_prop(self, name, pose, attempts=2):
+        """Gazebo's create can time out under load; the spawner removes the model
+        first, so a second attempt starts clean."""
+        detail = ''
+        for _ in range(attempts):
+            r = self.call(self.place_client, PlaceObject.Request(
+                name=name, x=float(pose[0]), y=float(pose[1]), yaw=float(pose[2])), 60)
+            if r.ok:
+                return
+            detail = r.detail
+            self.spin_for(1.0)
+        raise RuntimeError('placing %s failed: %s' % (name, detail))
 
     def park_props(self):
         for name in furniture.prop_names(self.layout):
@@ -594,6 +617,7 @@ class FaultTrials(Node):
                 raise RuntimeError('could not reach %s' % faults.TARGET_PLACE)
             r = self.remember(faults.TARGET_PLACE)
             self.goal_map = list(self.map_pose())
+            self.goal_world = list(self.gt_pose())
             print('  taught %s: %s (%s)' % (faults.TARGET_PLACE,
                                             [round(v, 2) for v in self.goal_map], r.message),
                   flush=True)
@@ -608,6 +632,8 @@ class FaultTrials(Node):
                                % faults.TARGET_PLACE)
         p = r.pose.pose
         self.goal_map = [p.position.x, p.position.y, yaw_of(p.orientation)]
+        # Best effort without teaching: assumes the map has not drifted since.
+        self.goal_world = list(self.offset().to_world(*self.goal_map))
         return self.goal_map
 
     # -- one trial ------------------------------------------------------------------------
@@ -637,7 +663,8 @@ class FaultTrials(Node):
         offset = self.offset()
         record.update(robot_start_gt=list(self.gt_pose()), robot_start_map=list(self.map_pose()),
                       offset=offset.as_list(), goal_map=list(self.goal_map),
-                      goal_world=list(offset.to_world(*self.goal_map)))
+                      goal_world=list(self.goal_world),
+                      goal_world_now=list(offset.to_world(*self.goal_map)))
         self.episode(record, fault, arm, prop)
         return record
 
@@ -672,6 +699,7 @@ class FaultTrials(Node):
             except TimeoutError:
                 stopped_at_end = False
             end_gt = self.gt_pose()
+            offset_end = self.offset().as_list()
         finally:
             self.fault = None
             try:
@@ -689,6 +717,7 @@ class FaultTrials(Node):
         prop_events = [p for p in self.prop_log if p['prop'] == prop and not p.get('initial')]
         record.update(
             final_state=final_state, timed_out=timed_out, stopped_at_end=stopped_at_end,
+            offset_end=offset_end,
             end_sim=end_sim, robot_end_gt=list(end_gt),
             arrival_claimed=final_state in ('ARRIVED', 'SUCCEEDED'),
             commands=commands, attempts=attempts, nav_feedback=self.nav_feedback,
@@ -808,6 +837,7 @@ class FaultTrials(Node):
 
     def cleanup(self, arm, task_id):
         if arm == 'M0':
+            self.cancel_navigation()
             try:
                 self.release_lease()
             except Exception:  # noqa: BLE001
@@ -885,8 +915,17 @@ def main():
         else:
             print('teaching %s' % faults.TARGET_PLACE, flush=True)
             plan['taught'] = {faults.TARGET_PLACE: node.teach()}
-        (node.run_dir / 'scenarios.json').write_text(json.dumps(plan, ensure_ascii=False,
-                                                                indent=2))
+        plan['taught_world'] = {faults.TARGET_PLACE: node.goal_world}
+        # A series runs in several sessions (fresh stacks, see scripts/a4_series.sh):
+        # every session is kept, none overwrites the previous ones.
+        scenarios = node.run_dir / 'scenarios.json'
+        sessions = []
+        if args.resume and scenarios.exists():
+            previous = json.loads(scenarios.read_text())
+            sessions = previous.get('sessions', [previous])
+        sessions.append(plan)
+        scenarios.write_text(json.dumps({'run_id': run_id, 'task': 'A4', 'sessions': sessions},
+                                        ensure_ascii=False, indent=2))
         if args.teach_only:
             return 0
         done = set()
@@ -916,6 +955,7 @@ def main():
                 node.fault = None
                 node.lease = None
                 try:
+                    node.cancel_navigation()
                     node.release_lease()
                     node.command('cancel')
                 except Exception:  # noqa: BLE001
