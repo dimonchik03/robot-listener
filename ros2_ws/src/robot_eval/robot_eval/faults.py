@@ -27,7 +27,8 @@ definitions below are fixed before the first series.
 
 import math
 
-from robot_eval.metrics import median, path_length, percentile, wilcoxon_signed_rank, wilson
+from robot_eval.metrics import (mcnemar_exact, median, path_length, percentile,
+                                wilcoxon_signed_rank, wilson)
 
 ARMS = ('M0', 'M1')
 ARM_LABELS = {
@@ -427,8 +428,15 @@ def message_rows(record):
                 row.update(voice='spoken', voice_start_s=play['wall'] - ev['wall'],
                            voice_end_s=end - ev['wall'],
                            voice_outdated=next_event is not None and next_event < end)
+            elif stop is not None:
+                row.update(voice='cut:' + stop['reason'],
+                           voice_start_s=play['wall'] - ev['wall'], voice_end_s=None,
+                           voice_outdated=None)
             else:
-                row.update(voice='cut:' + (stop['reason'] if stop else 'unknown'),
+                # Neither played out nor cut by the panel: the recording ended
+                # first - the episode was over while the line (in a4_full1 always
+                # «arrived») was still playing. A limit of the measurement.
+                row.update(voice='unfinished',
                            voice_start_s=play['wall'] - ev['wall'], voice_end_s=None,
                            voice_outdated=None)
         rows.append(row)
@@ -468,7 +476,9 @@ def messages_markdown(episodes):
     lines = ['## Таблиця Е — A4: ті самі повідомлення текстом і голосом (M1)', '',
              'Текст — рядок на панелі; голос — кліп Piper, відтворений повністю. '
              '«Застаріле» — наступна подія завдання настала раніше, ніж рядок '
-             'з\'явився / договорився. Час — секунди від події завдання; медіана (p95).', '',
+             'з\'явився / договорився. Час — секунди від події завдання; медіана (p95). '
+             '«unfinished» — рядок ще звучав, коли епізод закінчився: межа вимірювання, '
+             'а не обрив.', '',
              '| Збій | Рядків | Озвучено повністю | Обірвано | Не озвучено | '
              'Текст, с | Кінець фрази, с | Застаріле: текст | Застаріле: голос | '
              'Перше про збій: текст, с | Перше про збій: голос, с |',
@@ -538,21 +548,51 @@ def summarize(rows):
         'user_voice': [e.get('t_user_voice_s') for e in rows],
         'map_shift': [e.get('map_shift_m') for e in rows],
         'commands': [e.get('n_commands') for e in rows],
+        'time_total': [e.get('time_total_s') for e in rows],
     }
+
+
+def _pairs(episodes, fault):
+    """[(M0 record, M1 record)] of the blocks (same fault, start, repeat) with both arms."""
+    blocks = {}
+    for e in scored(episodes):
+        if e['fault'] == fault:
+            blocks.setdefault(e['block'], {})[e['variant']] = e
+    return [(p['M0'], p['M1']) for _block, p in sorted(blocks.items())
+            if 'M0' in p and 'M1' in p]
 
 
 def paired_handover(episodes, fault, cap=EPISODE_CAP_S):
     """Wilcoxon on M1 - M0 handover times within blocks; never = cap (censored)."""
-    rows = [e for e in scored(episodes) if e['fault'] == fault]
-    blocks = {}
-    for e in rows:
-        blocks.setdefault(e['block'], {})[e['variant']] = e
     diffs = []
-    for pair in blocks.values():
-        if 'M0' in pair and 'M1' in pair:
-            a = pair['M0'].get('t_handover_s')
-            b = pair['M1'].get('t_handover_s')
-            diffs.append((cap if b is None else b) - (cap if a is None else a))
+    for m0, m1 in _pairs(episodes, fault):
+        a, b = m0.get('t_handover_s'), m1.get('t_handover_s')
+        diffs.append((cap if b is None else b) - (cap if a is None else a))
+    if not diffs:
+        return None
+    _nonzero, _w_plus, p = wilcoxon_signed_rank(diffs)
+    return {'n': len(diffs), 'median_diff_s': median(diffs), 'p': p}
+
+
+def paired_correct(episodes, fault):
+    """Exact McNemar on the correct outcome within blocks."""
+    pairs = _pairs(episodes, fault)
+    if not pairs:
+        return None
+    only_m0 = sum(1 for a, b in pairs if a.get('correct_outcome') and not b.get('correct_outcome'))
+    only_m1 = sum(1 for a, b in pairs if b.get('correct_outcome') and not a.get('correct_outcome'))
+    return {'n': len(pairs), 'only_m0': only_m0, 'only_m1': only_m1,
+            'p': mcnemar_exact(only_m0, only_m1)}
+
+
+def paired_arrival_time(episodes, fault):
+    """M1 - M0 time from the first command to the arrival, over the pairs where
+    both arrived. Descriptive, added after the first series: where arriving is
+    the right outcome, «never handed over» is no failure, and the price of the
+    bounded tree is the person's extra commands and any time lost."""
+    diffs = [b['time_total_s'] - a['time_total_s'] for a, b in _pairs(episodes, fault)
+             if a.get('success') and b.get('success')
+             and a.get('time_total_s') is not None and b.get('time_total_s') is not None]
     if not diffs:
         return None
     _nonzero, _w_plus, p = wilcoxon_signed_rank(diffs)
@@ -567,12 +607,13 @@ def fault_markdown(episodes):
              'що не впорався (M0 — перший неуспішний результат дії Nav2). '
              'Не передав до кінця епізоду — у дужках «ніколи»; без збою тут — хибні тривоги. '
              '«Зсув карти» — наскільки навчена ціль з\'їхала у світі за епізод '
-             '(SLAM повірив одометрії коліс, що буксували).', '',
+             '(SLAM повірив одометрії коліс, що буксували). «Час епізоду» — від першої '
+             'команди до кінця: до прибуття або до останньої передачі рішення.', '',
              '| Збій | Варіант | Правильний результат | Хибне «прибув» | '
              'Передача рішення, с | Перший сигнал, с | Перше повідомлення, с | '
              'Рух після збою, м | Поворот після збою, ° | Буксування, м | Штовхав, с | '
-             'Зсув карти, м | Команд |',
-             '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+             'Зсув карти, м | Команд | Час епізоду, с |',
+             '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|']
     for fault in FAULTS:
         for arm in ARMS:
             group = [e for e in rows if e['fault'] == fault and e['variant'] == arm]
@@ -585,20 +626,47 @@ def fault_markdown(episodes):
             else:
                 handover = _fmt_med(s['t_handover']) + (
                     ' (ніколи: %d)' % s['handover_censored'] if s['handover_censored'] else '')
-            lines.append('| %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
-                FAULT_LABELS[fault], arm, _fmt_pct(s['correct'], s['n']), s['false_arrival'],
-                handover, _fmt_med(s['t_signal']),
-                _fmt_med(s['t_user']), _fmt_med(s['moved'], 2), _fmt_med(turned_deg, 0),
-                _fmt_med(s['slip'], 2), _fmt_med(s['push']), _fmt_med(s['map_shift'], 2),
-                _fmt_med(s['commands'], 0)))
+            lines.append('| %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
+                         % (FAULT_LABELS[fault], arm, _fmt_pct(s['correct'], s['n']),
+                            s['false_arrival'], handover, _fmt_med(s['t_signal']),
+                            _fmt_med(s['t_user']), _fmt_med(s['moved'], 2),
+                            _fmt_med(turned_deg, 0), _fmt_med(s['slip'], 2),
+                            _fmt_med(s['push']), _fmt_med(s['map_shift'], 2),
+                            _fmt_med(s['commands'], 0), _fmt_med(s['time_total'])))
+
+    def p_text(p):
+        return 'н/д' if p is None else '%.3g' % p
+
     tests = []
     for fault in FAULTS:
         p = paired_handover(episodes, fault)
         if p and p['n'] >= 2:
             tests.append('- %s: %d пар, медіана різниці M1 − M0 %.1f с, Вілкоксон p = %s'
-                         % (FAULT_LABELS[fault], p['n'], p['median_diff_s'],
-                            'н/д' if p.get('p') is None else '%.3g' % p['p']))
+                         % (FAULT_LABELS[fault], p['n'], p['median_diff_s'], p_text(p.get('p'))))
     if tests:
         lines += ['', 'Парне порівняння часу передачі рішення (ніколи = %.0f с):' % EPISODE_CAP_S,
                   ''] + tests
+    correct = []
+    for fault in FAULTS:
+        c = paired_correct(episodes, fault)
+        if c and (c['only_m0'] or c['only_m1']):
+            correct.append('- %s: %d пар, правильний лише M0 — %d, лише M1 — %d, '
+                           'Мак-Немар p = %s' % (FAULT_LABELS[fault], c['n'], c['only_m0'],
+                                                 c['only_m1'], p_text(c['p'])))
+    if correct:
+        lines += ['', 'Парне порівняння правильного результату (точний тест Мак-Немара; '
+                  'збої, де пари не розходяться, не показано):', ''] + correct
+    arrival = []
+    for fault in FAULTS:
+        a = paired_arrival_time(episodes, fault) if EXPECT_ARRIVAL[fault] else None
+        if a and a['n'] >= 2:
+            arrival.append('- %s: %d пар, медіана різниці M1 − M0 %.1f с, Вілкоксон p = %s'
+                           % (FAULT_LABELS[fault], a['n'], a['median_diff_s'],
+                              p_text(a.get('p'))))
+    if arrival:
+        lines += ['', 'Час від першої команди до прибуття, пари, де доїхали обидва '
+                  '(описово, додано після першої серії):', ''] + arrival + [
+            '', 'Де правильно доїхати, «ніколи не передав» у M0 — не невдача: стандартне '
+            'дерево перечікує тимчасовий бар\'єр і доїжджає саме. Ціну обмеженого дерева M1 '
+            'показують кількість команд і час до прибуття.']
     return '\n'.join(lines) + '\n'

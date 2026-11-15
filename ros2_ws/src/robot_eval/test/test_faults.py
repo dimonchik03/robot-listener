@@ -217,6 +217,31 @@ def test_fault_table_renders_and_pairs_blocks():
     assert '3 пар' in text
     p = faults.paired_handover(episodes, 'glass')
     assert p['n'] == 3 and p['median_diff_s'] == 41.0 - faults.EPISODE_CAP_S
+    c = faults.paired_correct(episodes, 'glass')
+    assert (c['n'], c['only_m0'], c['only_m1']) == (3, 0, 3) and abs(c['p'] - 0.25) < 1e-9
+    assert 'правильний лише M0 — 0, лише M1 — 3, Мак-Немар p = 0.25' in text
+    assert 'Час від першої команди до прибуття' not in text   # nothing arrived: no pairs
+
+
+def test_temporary_barrier_price_is_commands_and_arrival_time():
+    episodes = []
+    for r, (t0, t1) in enumerate(((42.0, 46.0), (44.0, 40.0), (43.0, 47.0))):
+        for arm, total, cmds in (('M0', t0, 1), ('M1', t1, 3)):
+            e = base_record('temporary', arm, block='temporary|north|r%d' % r)
+            e.update(trial_id='temporary_north_r%d_%s' % (r, arm), correct_outcome=True,
+                     success=True, false_arrival=False, t_handover_s=None if arm == 'M0' else 4.0,
+                     time_total_s=total, n_commands=cmds)
+            episodes.append(e)
+    a = faults.paired_arrival_time(episodes, 'temporary')
+    assert a['n'] == 3 and a['median_diff_s'] == 4.0
+    assert faults.paired_arrival_time(episodes, 'permanent') is None
+    c = faults.paired_correct(episodes, 'temporary')
+    assert c['only_m0'] == c['only_m1'] == 0 and c['p'] == 1.0
+    text = faults.fault_markdown(episodes)
+    assert '| 43.0 (43.9) |' in text and '| 46.0 (46.9) |' in text   # time per episode
+    assert 'Мак-Немар' not in text                                    # pairs agree
+    assert 'Тимчасова перешкода в дверях: 3 пар, медіана різниці M1 − M0 4.0 с' in text
+    assert 'перечікує тимчасовий бар\'єр' in text
 
 
 def channel_episode():
@@ -284,6 +309,20 @@ def test_messages_table_counts_cut_lines():
     assert '| 5 | 4/5' in text
     assert 'cut:new_attempt — 1' in text
     assert faults.messages_markdown([base_record('none', 'M0')]) == ''
+
+
+def test_a_line_still_playing_when_the_episode_ends_is_unfinished_not_cut():
+    events = [{'sim': 100.0, 'wall': 0.0, 'kind': 'arrived', 'reason': 'arrived',
+               'event_id': 'e1'}]
+    channel = [{'wall': 0.01, 'type': 'text', 'event_id': 'e1', 'kind': 'arrived',
+                'text': 'Прибув: кухня.'},
+               {'wall': 0.2, 'type': 'play', 'event_id': 'e1', 'playback_id': 'p1',
+                'duration_s': 1.5}]
+    rows = faults.message_rows({'events': events, 'channel': channel})
+    assert rows[0]['voice'] == 'unfinished' and rows[0]['voice_end_s'] is None
+    text = faults.messages_markdown([base_record('none', 'M1', events=events, channel=channel)])
+    assert '| Без збою | 1 | 0/1 (0 %, 0–79) | 0 | 0 |' in text
+    assert 'unfinished — 1' in text
 
 
 def test_map_damage_moves_the_taught_place():
