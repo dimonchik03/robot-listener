@@ -5,8 +5,9 @@
 # The rules adopted after t3_full1 (docs/test-cases.md), before these runs:
 # - before every stack the host must be free of test runners and builds (one
 #   heavy job at a time; the hook does not see this simulation);
-# - a fresh stack every CHUNK episodes (8 blocks): long sessions degrade, SLAM's
-#   map->odom lags and Nav2 starts to abort;
+# - a fresh stack every CHUNK episodes (6 blocks): long sessions degrade, SLAM's
+#   map->odom lags and Nav2 starts to abort. t3_full2 began with 32 (8 blocks,
+#   ~45 min) and its last block hit TF_ERROR in every variant;
 # - a block is compared only within one stack: a block with a trial that never
 #   started (harness failure) or left incomplete is set aside WHOLE to
 #   episodes.skipped.jsonl and re-run on the next stack, at most MAX_RETRIES times.
@@ -23,7 +24,7 @@ RUN=${RUN:?set RUN=<run id>}
 REPEATS=${REPEATS:-2}
 FIRST_REPEAT=${FIRST_REPEAT:-0}
 SEED=${SEED:-20261114}
-CHUNK=${CHUNK:-32}
+CHUNK=${CHUNK:-24}
 MAX_RETRIES=${MAX_RETRIES:-2}
 VARIANTS=${VARIANTS:-V0,V1,V2,ORACLE}
 DIR=ros2_ws/logs/experiments/$RUN
@@ -45,8 +46,10 @@ wait_quiet() {
 
 fresh_stack() {
   for attempt in 1 2; do
-    wait_quiet
+    # Down first: an idle stack still takes ~4 CPUs and would keep the host
+    # busy for the very jobs it is waiting for (t3_full2 waited 30 min so).
     make down >/dev/null 2>&1 || true
+    wait_quiet
     if make up >/dev/null 2>&1 && make smoke 2>&1 | tail -1 | grep -q '13/13 passed'; then
       log "fresh stack ready"
       return 0
@@ -70,11 +73,22 @@ PY
 
 # Blocks with a skipped trial, or fewer trials than variants, go aside whole:
 # their pairs must come from one stack. After MAX_RETRIES set-asides a block
-# stays as it is.
+# stays as it is. A record of a trial that raised has no 'block' field, so the
+# block is derived from scene, start and repeat.
 set_aside() {
   python3 -I - "$EP" "$DIR/episodes.skipped.jsonl" "$MAX_RETRIES" "$N_VARIANTS" <<'PY'
 import json, sys
 path, aside_path, max_retries, n_variants = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+
+
+def block_of(r):
+    if r.get('block'):
+        return r['block']
+    if r.get('scene_id') and r.get('start_id') is not None and r.get('repeat') is not None:
+        return '%s|%s|r%d' % (r['scene_id'], r['start_id'], r['repeat'])
+    return r['trial_id']
+
+
 try:
     rows = [json.loads(l) for l in open(path, encoding='utf-8') if l.strip()]
 except OSError:
@@ -83,26 +97,27 @@ try:
     aside = [json.loads(l) for l in open(aside_path, encoding='utf-8') if l.strip()]
 except OSError:
     aside = []
+# A set-aside moves every record of a block once, so a block went aside as
+# often as its most-moved trial did.
+per_trial = {}
+for r in aside:
+    per_trial[r['trial_id']] = per_trial.get(r['trial_id'], 0) + 1
 retries = {}
 for r in aside:
-    if r.get('set_aside_first'):
-        retries[r['block']] = retries.get(r['block'], 0) + 1
+    b = block_of(r)
+    retries[b] = max(retries.get(b, 0), per_trial[r['trial_id']])
 blocks = {}
 for r in rows:
-    blocks.setdefault(r.get('block') or r['trial_id'], []).append(r)
+    blocks.setdefault(block_of(r), []).append(r)
 bad = {b for b, rs in blocks.items()
        if (any(r.get('skipped') for r in rs) or len(rs) < n_variants)
        and retries.get(b, 0) < max_retries}
 if not bad:
     sys.exit(0)
-keep = [r for r in rows if (r.get('block') or r['trial_id']) not in bad]
-moved = [r for r in rows if (r.get('block') or r['trial_id']) in bad]
-seen = set()
+keep = [r for r in rows if block_of(r) not in bad]
+moved = [r for r in rows if block_of(r) in bad]
 with open(aside_path, 'a', encoding='utf-8') as f:
     for r in moved:
-        b = r.get('block') or r['trial_id']
-        r = dict(r, set_aside_first=b not in seen)
-        seen.add(b)
         f.write(json.dumps(r, ensure_ascii=False) + '\n')
 with open(path, 'w', encoding='utf-8') as f:
     for r in keep:

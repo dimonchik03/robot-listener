@@ -21,7 +21,8 @@ for package in ('robot_eval', 'robot_vision', 'robot_approach', 'medbot_sim'):
 from medbot_sim import furniture  # noqa: E402
 from robot_eval.report import load_jsonl  # noqa: E402
 from robot_eval.size_rule import (SEED, detection_markdown, detection_rows,  # noqa: E402
-                                  live_decision, replay_episode, replay_markdown, verdict)
+                                  episode_verdict, live_decision, replay_episode,
+                                  replay_markdown)
 
 
 def main():
@@ -72,7 +73,7 @@ def main():
                     if (r['live'] or {}).get('instance') == (r['long'] or {}).get('instance'))
         counts = {}
         for r in res:
-            v = verdict(r['target'], r['long'], r['short'])
+            v = episode_verdict(r)
             counts[v] = counts.get(v, 0) + 1
         lines.append('| %d | %d з %d | %d | %d | %d | %d |' % (
             seed, agree, len(res), counts.get('fixes', 0), counts.get('breaks', 0),

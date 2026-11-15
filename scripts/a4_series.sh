@@ -40,8 +40,10 @@ wait_quiet() {
 
 fresh_stack() {
   for attempt in 1 2; do
-    wait_quiet
+    # Down first: an idle stack still takes ~4 CPUs and would keep the host
+    # busy for the very jobs it is waiting for.
     make down >/dev/null 2>&1 || true
+    wait_quiet
     if make up >/dev/null 2>&1 && make smoke 2>&1 | tail -1 | grep -q '13/13 passed'; then
       log "fresh stack ready"
       return 0

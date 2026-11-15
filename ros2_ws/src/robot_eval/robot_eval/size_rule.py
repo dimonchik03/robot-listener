@@ -261,7 +261,20 @@ def verdict(target, long_pick, short_pick):
 
 
 VERDICT_TEXT = {'same': '—', 'fixes': 'виправляє', 'breaks': 'ламає',
-                'avoids': 'знімає хибний вибір, далі невідомо', 'other': 'інший хибний вибір'}
+                'avoids': 'знімає хибний вибір, далі невідомо', 'other': 'інший хибний вибір',
+                'mismatch': 'відтворення розійшлося з живим — не рахується'}
+
+
+def episode_verdict(result):
+    """verdict() only where the long-rule replay reproduces the live decision.
+
+    Elsewhere the replayed map already differs from what the robot had, and
+    comparing the two rules there says nothing about the live robot.
+    """
+    live = (result['live'] or {}).get('instance')
+    if live != (result['long'] or {}).get('instance'):
+        return 'mismatch'
+    return verdict(result['target'], result['long'], result['short'])
 
 
 def replay_markdown(results):
@@ -290,15 +303,15 @@ def replay_markdown(results):
     for r in results:
         out.append('| %s | %s | %s | %s | %s | %s | %s |' % (
             r['trial_id'], r['target'], 'так' if r['success'] else 'ні', cell(r['live']),
-            cell(r['long']), cell(r['short']),
-            VERDICT_TEXT[verdict(r['target'], r['long'], r['short'])]))
+            cell(r['long']), cell(r['short']), VERDICT_TEXT[episode_verdict(r)]))
     counts = {}
     for r in results:
-        v = verdict(r['target'], r['long'], r['short'])
+        v = episode_verdict(r)
         counts[v] = counts.get(v, 0) + 1
-    out.append('\nКоротка сторона змінює перше рішення в %d з %d епізодів: виправляє %d, '
-               'ламає %d, знімає хибний вибір без відомого продовження %d, інший хибний '
-               'вибір %d.' % (len(results) - counts.get('same', 0), len(results),
-                              counts.get('fixes', 0), counts.get('breaks', 0),
-                              counts.get('avoids', 0), counts.get('other', 0)))
+    n = len(results) - counts.get('mismatch', 0)
+    out.append('\nСеред %d епізодів, де відтворення повторює живе рішення, коротка сторона '
+               'змінює перше рішення в %d: виправляє %d, ламає %d, знімає хибний вибір без '
+               'відомого продовження %d, інший хибний вибір %d.' % (
+                   n, n - counts.get('same', 0), counts.get('fixes', 0),
+                   counts.get('breaks', 0), counts.get('avoids', 0), counts.get('other', 0)))
     return '\n'.join(out) + '\n'

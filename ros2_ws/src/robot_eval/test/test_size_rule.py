@@ -135,3 +135,9 @@ def test_verdicts_and_the_replay_table():
     text = size_rule.replay_markdown(results)
     assert '**1 з 1**' in text
     assert 'chair_2, 8 с (0.66 × 0.52 м)' in text and 'знімає хибний вибір' in text
+    # Where the long-rule replay does not reproduce the live choice, the
+    # comparison of the rules says nothing about the live robot.
+    mismatch = dict(results[0], live={'instance': 'armchair_1', 't': 9.0})
+    assert size_rule.episode_verdict(mismatch) == 'mismatch'
+    text = size_rule.replay_markdown(results + [mismatch])
+    assert 'Серед 1 епізодів' in text and 'не рахується' in text

@@ -71,6 +71,7 @@ from robot_eval.objects import grid_with_furniture
 from robot_eval.metrics import (COLLISION_DISTANCE_M, COME_HERE_MAX_M, COME_HERE_MIN_M,
                                 come_here_success, min_distance, path_length, spl_term)
 from robot_eval.planning import OccGrid, come_here_reference
+from robot_eval.sessions import continue_plan
 from robot_eval.scenarios import (DEFAULT_MODES, VARIANTS, generate, placement_check,
                                   relative_pose, trial_order, trial_seed)
 from robot_msgs.msg import (DoaFrame, DoaUtterance, FastStop, GroundingStatus,
@@ -782,17 +783,28 @@ def main():
         node.initialize()
         grid = node.scene_grid()
         mic = node.map_pose('mic_array_frame')
-        scenarios, rejected = generate(grid, node.home, mic[:2], parse_list(args.distances),
-                                       parse_bearings(args.bearings), args.per_distance,
-                                       args.seed)
+        # A series runs in sessions on fresh stacks (scripts/t1_series.sh): the
+        # first session's scenarios stay for the whole run (sessions.continue_plan).
+        scenarios_path = node.run_dir / 'scenarios.json'
+        previous = None
+        if args.resume and scenarios_path.exists():
+            previous = json.loads(scenarios_path.read_text())
+        if previous and previous.get('scenarios'):
+            scenarios, rejected = previous['scenarios'], previous.get('rejected', [])
+        else:
+            scenarios, rejected = generate(grid, node.home, mic[:2],
+                                           parse_list(args.distances),
+                                           parse_bearings(args.bearings), args.per_distance,
+                                           args.seed)
         plan = {'run_id': run_id, 'created_utc': datetime.now(timezone.utc).isoformat(),
                 'args': vars(args), 'home_map': list(node.home),
                 'code_sha256': code_fingerprint(args.src), 'variants': variants,
                 'sigmas': sigmas, 'scenarios': scenarios, 'rejected': rejected}
-        (node.run_dir / 'scenarios.json').write_text(
-            json.dumps(plan, ensure_ascii=False, indent=2))
-        print('%d scenarios (%d candidate placements rejected) -> %s'
-              % (len(scenarios), len(rejected), node.run_dir), flush=True)
+        plan, reused = continue_plan(previous, plan)
+        scenarios_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2))
+        print('%d scenarios%s (%d candidate placements rejected) -> %s'
+              % (len(scenarios), ', the run\'s plan' if reused else '', len(rejected),
+                 node.run_dir), flush=True)
         if args.dry_run:
             return 0
 

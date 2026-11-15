@@ -4,7 +4,7 @@ comma := ,
         map-save topics say place-person person-clear locations test smoke \
         gui gui-stop screenshot feedback tts-model monitor-smoke recovery-smoke \
         trials replay analyze scenario-smoke eval-commands vision-assets \
-        object-trials object-series fault-trials fault-series
+        trials-series object-trials object-series fault-trials fault-series
 
 # The image must match the host CPU: Gazebo under x86 emulation on Apple
 # Silicon is unusably slow, and a workspace built for one architecture does not
@@ -196,6 +196,13 @@ eval-commands:
 trials:
 	docker compose exec -T sim /entrypoint.sh ros2 run robot_eval come_here_trials.py $(ARGS)
 
+# The whole T1 series (scripts/t1_series.sh): a fresh stack every 24 episodes,
+# the first session's scenarios kept for the run, a failed block re-run whole.
+#   make trials-series RUN=t1_full1 REPEATS=2 PER_DISTANCE=7 DISTANCES=1,2,3
+trials-series:
+	RUN=$(RUN) REPEATS=$(or $(REPEATS),2) PER_DISTANCE=$(or $(PER_DISTANCE),7) \
+	  DISTANCES=$(or $(DISTANCES),1$(comma)2$(comma)3) scripts/t1_series.sh
+
 # T3 / A3: "find the object" with V0 memory, V1 RGB+lidar, V2 RGB-D and the
 # oracle on fixed scenes (robot_eval/objects.py). Teaches the places once per
 # run; `make analyze RUN=<run_id>` writes the tables.
@@ -215,8 +222,8 @@ fault-series:
 	RUN=$(RUN) REPEATS=$(or $(REPEATS),3) STARTS=$(or $(STARTS),north$(comma)west) \
 	  scripts/a4_series.sh
 
-# Further T3 repeats as a series: a fresh stack every 8 blocks, a block with a
-# harness failure re-run whole (scripts/t3_series.sh). FIRST_REPEAT numbers the
+# Further T3 repeats as a series: a fresh stack every 24 episodes (6 blocks), a
+# block with a harness failure re-run whole (scripts/t3_series.sh). FIRST_REPEAT numbers the
 # repeats on from an earlier run, so both runs can be analysed together:
 #   make object-series RUN=t3_full2 REPEATS=2 FIRST_REPEAT=1 SEED=20261116
 #   make analyze RUN=t3_full2   (or analyze_trials.py on both run directories)
