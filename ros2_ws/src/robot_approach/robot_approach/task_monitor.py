@@ -201,6 +201,14 @@ class TaskMonitor:
         self.stop(reason, 'LOCATING', detail)
         return True
 
+    def slipping(self, detail=''):
+        """The wheels turn but the lidar says the robot stands (slip.py):
+        stop and hand the decision over before odometry drags SLAM along."""
+        if self.state not in {'NAVIGATING', 'RECOVERING'} or self.nav_phase is None:
+            return False
+        self.stop('wheels_slipping', 'WAITING_USER', detail)
+        return True
+
     def grounding_failed(self, task_id, attempt_id, reason, detail=''):
         if (not self.matches(task_id, attempt_id) or self.state != 'LOCATING'
                 or self.awaiting_phrase or self.nav_phase is not None):

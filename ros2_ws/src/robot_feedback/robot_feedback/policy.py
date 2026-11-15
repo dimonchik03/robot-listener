@@ -53,6 +53,7 @@ REASONS = {
     'arrival_outside_tolerance': 'Не можу підтвердити прибуття до цілі.',
     'nav2_recovery': 'Шукаю інший маршрут.',
     'no_progress_observed': 'Поки не просуваюся до цілі.',
+    'wheels_slipping': 'Колеса буксують: попереду перешкода, якої я не бачу.',
     'motion_gate_stopped': 'Зупинився. Очікую вашого рішення.',
     'user_wait_timeout': 'Час очікування минув.',
     'stop_unconfirmed': 'Не підтверджено зупинку. Рух заблоковано.',
@@ -79,7 +80,7 @@ NAVIGATING_REASONS = {
 STATUS_WARNINGS = frozenset(('no_progress_observed', 'stop_unconfirmed'))
 RETRY_QUESTION = 'Спробувати ще раз чи скасувати завдання?'
 WAITING_RETRY_REASONS = frozenset(('navigation_failed', 'navigation_timeout',
-                                  'arrival_outside_tolerance', 'no_path'))
+                                  'arrival_outside_tolerance', 'no_path', 'wheels_slipping'))
 CRITICAL_PHRASES = tuple(dict.fromkeys([
     PHRASES[k] for k in ('stopping', 'stopped', 'arrived', 'failed', 'waiting', 'clarify')
 ] + [t for t in NAVIGATING_REASONS.values() if t] + list(REASONS.values()) + [REASONS[k] + ' ' + RETRY_QUESTION

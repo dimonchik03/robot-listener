@@ -37,11 +37,14 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
-from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
+from rclpy.qos import (QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy,
+                       qos_profile_sensor_data)
+from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool, String
 
 from courier_memory.matcher import resolve
 from courier_memory.uk_text import normalize, stem_key
+from robot_approach.slip import SlipDetector, scan_points
 from robot_approach.goals import Grid, pick_object_goal
 from robot_approach.object_search import ObjectSearch, order_places
 from robot_approach.task_monitor import TaskMonitor, TERMINAL
@@ -87,6 +90,11 @@ class ApproachManager(Node):
             raise ValueError('arrival tolerances must be finite and positive')
         self.monitor = TaskMonitor(self.now_s, time.monotonic, nav_timeout,
                                    task_timeout, user_wait)
+        # Lidar check of wheel odometry while navigating (robot_approach/slip.py).
+        self.slip_check = bool(self.declare_parameter('slip_check', True).value)
+        self.slip = SlipDetector()
+        self.odom_pose = None
+        self.lidar_offset = None
         self.goal_handles = {}
         self.cancel_requested = set()
         self.pending_manual = False
@@ -127,6 +135,7 @@ class ApproachManager(Node):
         self.create_subscription(TaskGoal, '/come_here/task_goal', self.on_goal, 10)
         self.create_subscription(FastStop, '/fast_stop', self.on_stop, 10)
         self.create_subscription(Odometry, '/odom', self.on_odometry, 20)
+        self.create_subscription(LaserScan, '/scan', self.on_scan, qos_profile_sensor_data)
         self.create_subscription(String, '/motion/state', self.on_motion_state, LATCHED)
         self.create_service(TaskControl, '/task/control', self.on_control)
         self.tf_buffer = tf2_ros.Buffer()
@@ -715,6 +724,40 @@ class ApproachManager(Node):
                          1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         self.monitor.on_odometry(math.hypot(twist.linear.x, twist.linear.y),
                                  twist.angular.z, pose.position.x, pose.position.y, yaw)
+        self.odom_pose = (pose.position.x, pose.position.y, yaw)
+
+    def on_scan(self, msg):
+        """Wheels against lidar while a goal is driven; slip stops the task."""
+        m = self.monitor
+        if (not self.slip_check or self.odom_pose is None
+                or m.state not in ('NAVIGATING', 'RECOVERING')):
+            if self.slip.history:
+                self.slip.reset()
+            return
+        if self.lidar_offset is None:
+            try:
+                tf = self.tf_buffer.lookup_transform('base_footprint', msg.header.frame_id,
+                                                     rclpy.time.Time())
+            except tf2_ros.TransformException:
+                return
+            q = tf.transform.rotation
+            self.lidar_offset = (tf.transform.translation.x, tf.transform.translation.y,
+                                 math.atan2(2.0 * (q.w * q.z + q.x * q.y),
+                                            1.0 - 2.0 * (q.y * q.y + q.z * q.z)))
+        points = scan_points(msg.ranges, msg.angle_min, msg.angle_increment, msg.range_max,
+                             offset=self.lidar_offset)
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if not self.slip.add(stamp, self.odom_pose, points):
+            return
+        last = self.slip.last
+        detail = ('odometry %.2f m / %.2f rad in %.1f s; scans fit: odometry %.3f m, '
+                  'standing still %.3f m' % (last['travel_m'], last['turn_rad'],
+                                             self.slip.window_s, last['odom_fit_m'],
+                                             last['still_fit_m']))
+        self.slip.reset()
+        if m.slipping(detail):
+            self.get_logger().warn('wheels slipping: ' + detail)
+            self.flush()
 
     async def on_control(self, request, response):
         self.synchronize()

@@ -369,6 +369,12 @@ class FeedbackTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(asked.text.startswith('Рухаюся до цілі.'))
         self.assertEqual(asked.priority, 2)
 
+    async def test_slipping_wheels_are_reported_with_the_retry_question(self):
+        waiting = announcement({'kind': 'waiting', 'reason': 'wheels_slipping'},
+                               {'state': 'WAITING_USER'})
+        self.assertTrue(waiting.text.startswith('Колеса буксують'))
+        self.assertTrue(waiting.text.endswith('Спробувати ще раз чи скасувати завдання?'))
+
     async def test_fault_reason_is_normalized_and_urgent(self):
         event = {'kind': 'FAULT', 'reason': 'STOP_UNCONFIRMED'}
         decision = announcement(event, self.hub.status)
