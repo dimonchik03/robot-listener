@@ -15,6 +15,7 @@ install(PROGRAMS
   scripts/eval_commands.py
   scripts/object_trials.py
   scripts/fault_trials.py
+  scripts/size_rule_check.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

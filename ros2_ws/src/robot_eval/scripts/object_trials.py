@@ -58,7 +58,7 @@ from robot_approach.goals import Grid, pick_object_goal
 from robot_eval.metrics import path_length, spl_term
 from robot_eval.objects import (BYSTANDER, BYSTANDER_PARK, OBJECT_COLLISION_M, OBJECT_POINTS,
                                 ROOMS, SCENES, STARTS,
-                                VARIANTS, chosen_instance, closest_to_furniture,
+                                VARIANTS, add_session, chosen_instance, closest_to_furniture,
                                 layout_problems, object_reference, object_success,
                                 scene_poses)
 from robot_eval.planning import OccGrid
@@ -659,6 +659,9 @@ def main():
     parser.add_argument('--scenes', default='', help='comma list of scene ids (default: all)')
     parser.add_argument('--starts', default='home,north')
     parser.add_argument('--repeats', type=int, default=1)
+    parser.add_argument('--first-repeat', type=int, default=0,
+                        help='number the repeats from here: a run that continues another '
+                             'run\'s repeats keeps its blocks distinct when analysed together')
     parser.add_argument('--seed', type=int, default=20261114)
     parser.add_argument('--max-utterances', type=int, default=3)
     parser.add_argument('--episode-timeout', type=float, default=300.0, help='wall seconds')
@@ -713,20 +716,29 @@ def main():
             (node.run_dir / 'scenarios.json').write_text(
                 json.dumps(plan, ensure_ascii=False, indent=2))
             return 0
+        # A series runs in sessions on fresh stacks (scripts/t3_series.sh): every
+        # teaching is a stack of its own, kept in scenarios.json, and every
+        # episode names its stack (objects.add_session).
+        taught = None
         if not args.skip_teach:
             print('teaching places on the default layout', flush=True)
-            plan['taught'] = node.teach()
+            taught = node.teach()
+        scenarios_path = node.run_dir / 'scenarios.json'
+        doc = {}
+        if args.resume and scenarios_path.exists():
+            doc = json.loads(scenarios_path.read_text())
+        doc, stack_id = add_session(doc, plan, taught)
+        plan['taught'] = doc['stacks'][stack_id]['taught']
+        scenarios_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2))
         if args.teach_only:
-            (node.run_dir / 'scenarios.json').write_text(
-                json.dumps(plan, ensure_ascii=False, indent=2))
             return 0
-        (node.run_dir / 'scenarios.json').write_text(json.dumps(plan, ensure_ascii=False,
-                                                                indent=2))
         done = set()
         if args.resume and episodes_path.exists():
             done = {json.loads(line)['trial_id'] for line in episodes_path.read_text().splitlines()
                     if line.strip()}
-        order = list(trial_order(cases, variants, args.repeats, args.seed))
+        order = [(case, repeat + args.first_repeat, variant)
+                 for case, repeat, variant in trial_order(cases, variants, args.repeats,
+                                                          args.seed)]
         count, errors = 0, 0
         for case, repeat, variant in order:
             if args.limit and count >= args.limit:
@@ -753,10 +765,12 @@ def main():
                     node.stop_pub.publish(FastStop(engage=True, reason='trial_error'))
                 if errors >= 3:
                     exit_code = 1
+                    record['stack'] = int(stack_id)
                     with episodes_path.open('a', encoding='utf-8') as f:
                         f.write(json.dumps(record, ensure_ascii=False) + '\n')
                     print('three consecutive errors - stopping the run', file=sys.stderr)
                     break
+            record['stack'] = int(stack_id)
             with episodes_path.open('a', encoding='utf-8') as f:
                 f.write(json.dumps(record, ensure_ascii=False) + '\n')
             if not record.get('skipped'):

@@ -84,6 +84,38 @@ STRUCTURE = (
 )
 
 
+def add_session(doc, plan, taught=None):
+    """The run's scenarios.json after one more runner session: (doc, stack id).
+
+    A series runs in sessions on fresh stacks (scripts/t3_series.sh). Every
+    teaching opens a "stack" - its own SLAM map and taught places; a session
+    with --skip-teach (taught=None) goes on with the last one. Earlier stacks
+    are kept, and the runner tags every episode with its stack. doc: the run's
+    scenarios.json so far ({} for a new run; t3_full1 had one top-level
+    'taught' and its stacks written by hand); plan: this session's plan.
+    """
+    doc = dict(doc)
+    stacks = {k: dict(v) for k, v in (doc.get('stacks') or {}).items()}
+    if not stacks and doc.get('taught'):
+        stacks['1'] = {k: doc[k] for k in ('taught', 'code_sha256', 'created_utc') if k in doc}
+    if taught is None:
+        stack_id = max(stacks, key=int) if stacks else '1'
+        stacks.setdefault(stack_id, {'taught': None, 'code_sha256': plan.get('code_sha256'),
+                                     'created_utc': plan.get('created_utc'),
+                                     'note': 'places taught before this run'})
+    else:
+        stack_id = str(max((int(k) for k in stacks), default=0) + 1)
+        stacks[stack_id] = {'taught': taught, 'code_sha256': plan.get('code_sha256'),
+                            'created_utc': plan.get('created_utc')}
+    if not doc:
+        doc = dict(plan, taught=stacks[stack_id]['taught'])
+    doc['stacks'] = stacks
+    doc['sessions'] = list(doc.get('sessions') or []) + [{
+        'stack': int(stack_id), 'created_utc': plan.get('created_utc'),
+        'args': plan.get('args'), 'code_sha256': plan.get('code_sha256')}]
+    return doc, stack_id
+
+
 def scene_poses(layout, scene):
     """{instance: (x, y, yaw_rad)} of the furniture in a scene, world frame."""
     _sid, _target, _phrase, moved = scene

@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# T3 series (docs/baseline-comparison-plan.md, A3; robot_eval/objects.py) on the host:
+#   make object-series RUN=t3_full2 REPEATS=2 FIRST_REPEAT=1 SEED=20261116
+#
+# The rules adopted after t3_full1 (docs/test-cases.md), before these runs:
+# - before every stack the host must be free of test runners and builds (one
+#   heavy job at a time; the hook does not see this simulation);
+# - a fresh stack every CHUNK episodes (8 blocks): long sessions degrade, SLAM's
+#   map->odom lags and Nav2 starts to abort;
+# - a block is compared only within one stack: a block with a trial that never
+#   started (harness failure) or left incomplete is set aside WHOLE to
+#   episodes.skipped.jsonl and re-run on the next stack, at most MAX_RETRIES times.
+# Every session teaches the places on its fresh map; the episodes name their
+# stack (scenarios.json keeps every stack's places and code hash).
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -z "${T3_SERIES_AWAKE:-}" ] && command -v caffeinate >/dev/null 2>&1; then
+  T3_SERIES_AWAKE=1 exec caffeinate -i "$0" "$@"
+fi
+
+RUN=${RUN:?set RUN=<run id>}
+REPEATS=${REPEATS:-2}
+FIRST_REPEAT=${FIRST_REPEAT:-0}
+SEED=${SEED:-20261114}
+CHUNK=${CHUNK:-32}
+MAX_RETRIES=${MAX_RETRIES:-2}
+VARIANTS=${VARIANTS:-V0,V1,V2,ORACLE}
+DIR=ros2_ws/logs/experiments/$RUN
+EP=$DIR/episodes.jsonl
+N_VARIANTS=$(echo "$VARIANTS" | tr ',' '\n' | grep -c .)
+N_CASES=16   # 8 scenes x 2 starts (robot_eval/objects.py)
+NEED=$(( N_CASES * REPEATS * N_VARIANTS ))
+
+log() { echo "$(date '+%H:%M:%S') $*"; }
+
+host_busy() {
+  ps -Ao command | grep -Ei 'vitest|jest|pytest|vite build|tsc --|eslint|mypy|npm (run )?(test|build|lint)' \
+    | grep -v grep >/dev/null
+}
+
+wait_quiet() {
+  while host_busy; do log "host busy (tests/builds of another project), waiting"; sleep 60; done
+}
+
+fresh_stack() {
+  for attempt in 1 2; do
+    wait_quiet
+    make down >/dev/null 2>&1 || true
+    if make up >/dev/null 2>&1 && make smoke 2>&1 | tail -1 | grep -q '13/13 passed'; then
+      log "fresh stack ready"
+      return 0
+    fi
+    log "stack or smoke failed (attempt $attempt)"
+  done
+  return 1
+}
+
+# Trials with a record: run, or skipped for good (set aside MAX_RETRIES times).
+record_count() {
+  python3 -I - "$EP" <<'PY'
+import json, sys
+try:
+    rows = [json.loads(l) for l in open(sys.argv[1], encoding='utf-8') if l.strip()]
+except OSError:
+    rows = []
+print(len(rows))
+PY
+}
+
+# Blocks with a skipped trial, or fewer trials than variants, go aside whole:
+# their pairs must come from one stack. After MAX_RETRIES set-asides a block
+# stays as it is.
+set_aside() {
+  python3 -I - "$EP" "$DIR/episodes.skipped.jsonl" "$MAX_RETRIES" "$N_VARIANTS" <<'PY'
+import json, sys
+path, aside_path, max_retries, n_variants = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+try:
+    rows = [json.loads(l) for l in open(path, encoding='utf-8') if l.strip()]
+except OSError:
+    sys.exit(0)
+try:
+    aside = [json.loads(l) for l in open(aside_path, encoding='utf-8') if l.strip()]
+except OSError:
+    aside = []
+retries = {}
+for r in aside:
+    if r.get('set_aside_first'):
+        retries[r['block']] = retries.get(r['block'], 0) + 1
+blocks = {}
+for r in rows:
+    blocks.setdefault(r.get('block') or r['trial_id'], []).append(r)
+bad = {b for b, rs in blocks.items()
+       if (any(r.get('skipped') for r in rs) or len(rs) < n_variants)
+       and retries.get(b, 0) < max_retries}
+if not bad:
+    sys.exit(0)
+keep = [r for r in rows if (r.get('block') or r['trial_id']) not in bad]
+moved = [r for r in rows if (r.get('block') or r['trial_id']) in bad]
+seen = set()
+with open(aside_path, 'a', encoding='utf-8') as f:
+    for r in moved:
+        b = r.get('block') or r['trial_id']
+        r = dict(r, set_aside_first=b not in seen)
+        seen.add(b)
+        f.write(json.dumps(r, ensure_ascii=False) + '\n')
+with open(path, 'w', encoding='utf-8') as f:
+    for r in keep:
+        f.write(json.dumps(r, ensure_ascii=False) + '\n')
+print('set aside for a re-run: %s' % ', '.join(sorted(bad)))
+PY
+}
+
+log "series $RUN: $NEED episodes (repeats r$FIRST_REPEAT.. x $REPEATS, seed $SEED)"
+stalls=0
+while [ "$(record_count)" -lt "$NEED" ]; do
+  before=$(record_count)
+  fresh_stack || { log "no healthy stack, stopping"; exit 1; }
+  make object-trials ARGS="--repeats $REPEATS --first-repeat $FIRST_REPEAT --seed $SEED --variants $VARIANTS --run-id $RUN --resume --limit $CHUNK" \
+    || log "runner exited non-zero (errors are recorded per trial)"
+  set_aside
+  after=$(record_count)
+  log "episodes: $after / $NEED"
+  if [ "$after" -le "$before" ]; then
+    stalls=$((stalls + 1))
+    [ "$stalls" -ge 3 ] && { log "no progress in 3 sessions, stopping"; exit 1; }
+  else
+    stalls=0
+  fi
+done
+
+make down >/dev/null 2>&1 || true
+log "series $RUN complete; make analyze RUN=$RUN"

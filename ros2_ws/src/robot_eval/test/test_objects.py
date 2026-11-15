@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 for package in ('robot_eval', 'medbot_sim', 'robot_approach'):
     sys.path.insert(0, str(ROOT / package))
 from medbot_sim import furniture
-from robot_eval.objects import (OBJECT_POINTS, ROOMS, SCENES, STARTS, VARIANTS,
+from robot_eval.objects import (OBJECT_POINTS, ROOMS, SCENES, STARTS, VARIANTS, add_session,
                                 chosen_instance, layout_problems, object_markdown,
                                 object_reference, object_success, scene_poses,
                                 vision_markdown, vision_rows)
@@ -108,3 +108,34 @@ def test_bystander_stands_in_the_kitchen_door_clear_of_every_scene():
         for name, pose in scene_poses(LAYOUT, scene).items():
             fp = furniture.instance_footprint(LAYOUT, name)
             assert furniture.signed_distance(x, y, fp, pose) > 0.5, (scene[0], name)
+
+
+def test_add_session_keeps_every_stack_of_a_series():
+    plan1 ={'run_id': 't3_x', 'task': 'T3', 'created_utc': 't1', 'args': {'limit': 32},
+             'code_sha256': 'aaa'}
+    doc, stack = add_session({}, plan1, {'кухня': [2.5, 1.3, 1.6]})
+    assert stack == '1' and doc['taught'] == {'кухня': [2.5, 1.3, 1.6]}
+    assert doc['stacks']['1']['code_sha256'] == 'aaa'
+    assert doc['sessions'] == [{'stack': 1, 'created_utc': 't1', 'args': {'limit': 32},
+                                'code_sha256': 'aaa'}]
+    # A fresh stack teaches again: stack 2; the first one stays.
+    plan2 = dict(plan1, created_utc='t2', code_sha256='bbb')
+    doc, stack = add_session(doc, plan2, {'кухня': [2.6, 1.2, 1.6]})
+    assert stack == '2' and doc['stacks']['1']['taught']['кухня'] == [2.5, 1.3, 1.6]
+    assert doc['stacks']['2']['code_sha256'] == 'bbb' and doc['created_utc'] == 't1'
+    # --skip-teach on the same stack goes on with stack 2.
+    doc, stack = add_session(doc, dict(plan1, created_utc='t3'), None)
+    assert stack == '2' and [s['stack'] for s in doc['sessions']] == [1, 2, 2]
+    assert len(doc['stacks']) == 2
+
+
+def test_add_session_reads_the_hand_made_first_series_and_a_bare_skip_teach():
+    old = {'run_id': 't3_full1', 'taught': {'кухня': [2.5, 1.27, 1.6]},
+           'code_sha256': 'old', 'created_utc': 't0'}
+    doc, stack = add_session(old, {'created_utc': 't1', 'code_sha256': 'new'},
+                             {'кухня': [2.4, 1.3, 1.6]})
+    assert stack == '2' and doc['stacks']['1']['code_sha256'] == 'old'
+    assert old.get('stacks') is None          # the caller's doc is not modified
+    doc, stack = add_session({}, {'created_utc': 't1', 'code_sha256': 'c'}, None)
+    assert stack == '1' and doc['stacks']['1']['taught'] is None
+    assert 'note' in doc['stacks']['1']

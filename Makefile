@@ -4,7 +4,7 @@ comma := ,
         map-save topics say place-person person-clear locations test smoke \
         gui gui-stop screenshot feedback tts-model monitor-smoke recovery-smoke \
         trials replay analyze scenario-smoke eval-commands vision-assets \
-        object-trials fault-trials fault-series
+        object-trials object-series fault-trials fault-series
 
 # The image must match the host CPU: Gazebo under x86 emulation on Apple
 # Silicon is unusably slow, and a workspace built for one architecture does not
@@ -214,6 +214,15 @@ fault-trials:
 fault-series:
 	RUN=$(RUN) REPEATS=$(or $(REPEATS),3) STARTS=$(or $(STARTS),north$(comma)west) \
 	  scripts/a4_series.sh
+
+# Further T3 repeats as a series: a fresh stack every 8 blocks, a block with a
+# harness failure re-run whole (scripts/t3_series.sh). FIRST_REPEAT numbers the
+# repeats on from an earlier run, so both runs can be analysed together:
+#   make object-series RUN=t3_full2 REPEATS=2 FIRST_REPEAT=1 SEED=20261116
+#   make analyze RUN=t3_full2   (or analyze_trials.py on both run directories)
+object-series:
+	RUN=$(RUN) REPEATS=$(or $(REPEATS),2) FIRST_REPEAT=$(or $(FIRST_REPEAT),0) \
+	  SEED=$(or $(SEED),20261114) scripts/t3_series.sh
 
 # Offline ladder A2.0-A2.3 on the recorded inputs of a run; plain host python.
 #   make replay RUN=<run_id>
