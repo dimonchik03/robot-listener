@@ -160,6 +160,37 @@ def test_replicate_without_token_is_a_reported_error():
     assert text == '' and 'REPLICATE_API_TOKEN' in meta['error']
 
 
+def test_http_transport_names_its_client(monkeypatch):
+    # Cloudflare in front of api.replicate.com rejects the default
+    # "Python-urllib/3.x" agent with HTTP 403, error code 1010 (seen 2026-11-28).
+    import robot_speech.stt as stt_module
+    seen = {}
+
+    class Response:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"id": "p1", "status": "starting"}'
+
+    def fake_urlopen(request, timeout):
+        seen['agent'] = request.get_header('User-agent')
+        seen['auth'] = request.get_header('Authorization')
+        return Response()
+
+    monkeypatch.setattr(stt_module.urllib.request, 'urlopen', fake_urlopen)
+    status, payload = stt_module.urllib_transport(
+        'POST', stt_module.API_URL, {'Authorization': 'Bearer t'}, b'{}', 5)
+    assert status == 201 and payload['status'] == 'starting'
+    assert seen['agent'] == stt_module.USER_AGENT and 'urllib' not in seen['agent'].lower()
+    assert seen['auth'] == 'Bearer t'
+
+
 def test_grammar_qualifier_drops_the_object_word():
     assert qualifier_of('стілець на кухні') == 'на кухні'
     assert qualifier_of('стільця на кухні') == 'на кухні'

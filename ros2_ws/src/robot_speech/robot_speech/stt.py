@@ -33,6 +33,9 @@ DEFAULT_MODEL = os.environ.get('REPLICATE_WHISPER_MODEL') or (
     'victor-upmeet/whisperx:655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc')
 TERMINAL = ('succeeded', 'failed', 'canceled')
 MAX_INLINE_BYTES = 1_000_000
+# Cloudflare in front of api.replicate.com answers the default "Python-urllib/3.x"
+# client with HTTP 403 "error code: 1010", so every request names its client.
+USER_AGENT = 'robot-listener-stt/1.0'
 
 
 def wav_bytes(samples, sample_rate):
@@ -63,6 +66,7 @@ def segments_text(output):
 
 
 def urllib_transport(method, url, headers, body, timeout):
+    headers = {**headers, 'User-Agent': USER_AGENT}
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
