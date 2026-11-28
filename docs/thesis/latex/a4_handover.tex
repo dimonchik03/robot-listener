@@ -1,0 +1,26 @@
+% A4 monitoring: median time to hand the decision to the user. Source: a4_full1/report.md ("never" drawn at the 240 s cap)
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[xbar, width=120mm, height=58mm, bar width=5.5mm, xmin=0, xmax=250, enlarge y limits=0.25,
+  y dir=reverse, ytick={1,2,3}, yticklabels={Тимчасова перешкода, Постійна перешкода, Невидима перешкода},
+  xlabel={Час передачі рішення людині, с (медіана)}, legend columns=2,
+  legend style={at={(0.42,-0.3)}, anchor=north}]
+\addplot[sB0] coordinates {(240,1) (24.9,2) (240,3)};
+\addplot[sS] coordinates {(4.7,1) (5.2,2) (2.3,3)};
+\legend{M0 – стандартний Nav2, M1 – менеджер і монітор}
+\coordinate (lab1) at (axis cs:4,1.17);
+\coordinate (lab2) at (axis cs:4,3.17);
+\coordinate (lab3) at (axis cs:26,2.17);
+\coordinate (lab4) at (axis cs:6,0.83);
+\coordinate (lab5) at (axis cs:6.5,1.83);
+\coordinate (lab6) at (axis cs:3.6,2.83);
+\end{axis}
+\node[fill=white, inner sep=1pt, anchor=west] at (lab1) {ніколи: перечекав перешкоду й доїхав сам};
+\node[fill=white, inner sep=1pt, anchor=west] at (lab2) {ніколи: хибне «прибув» (буксує 5,7 м)};
+\node[anchor=west] at (lab3) {24,9 с};
+\node[anchor=west] at (lab4) {4,7 с};
+\node[anchor=west] at (lab5) {5,2 с};
+\node[anchor=west] at (lab6) {2,3 с};
+\end{tikzpicture}
+\end{document}

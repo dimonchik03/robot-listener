@@ -1,0 +1,8 @@
+# Generated while building the explanatory note; rebuild with build_figures.py / build_thesis.py / audit_thesis.py.
+work/render*/
+work/*.docx
+work/omml/
+work/*.log
+work/build-manifest.json
+work/audit-result.json
+latex/build/

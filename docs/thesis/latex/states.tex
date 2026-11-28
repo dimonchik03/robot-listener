@@ -1,0 +1,31 @@
+% Task manager states (task_monitor.py): active states, waiting for the user and terminal states.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+\node[state] (idle) at (0,0) {Бездіяльність};
+\node[state] (loc) at (4.4,0) {Визначення\\цілі};
+\node[state] (nav) at (8.8,0) {Навігація};
+\node[state, fill=gray!30] (arr) at (13.9,0) {Прибув};
+\node[state] (rec) at (8.8,2.5) {Відновлення};
+\node[state, fill=gray!12] (wait) at (4.4,-3.3) {Очікування\\користувача};
+\node[state, fill=gray!30] (fail) at (13.9,-3.3) {Не виконано};
+\node[state] (stop) at (4.4,-6.4) {Зупинка};
+\node[state, fill=gray!30] (can) at (9.3,-6.4) {Скасовано};
+\node[state, fill=gray!30] (flt) at (4.4,-8.8) {Аварія};
+\draw[flow] (idle) -- node[lbl, above] {команда} (loc);
+\draw[flow] (loc) -- node[lbl, above] {ціль} (nav);
+\draw[flow] (nav) -- node[lbl, above] {зупинку й позу} node[lbl, below] {підтверджено} (arr);
+\draw[flow] ([xshift=-4mm]nav.north) -- node[lbl, left] {відновлення Nav2} ([xshift=-4mm]rec.south);
+\draw[flow] ([xshift=4mm]rec.south) -- node[lbl, right] {новий маршрут} ([xshift=4mm]nav.north);
+\draw[flow] ([xshift=-5mm]loc.south) -- node[lbl, left, text width=25mm, align=right] {неоднозначно,\\низька якість,\\ціль недосяжна} ([xshift=-5mm]wait.north);
+\draw[flow] ([xshift=5mm]wait.north) -- node[lbl, right, text width=20mm, align=left] {нова фраза\\або повтор} ([xshift=5mm]loc.south);
+\draw[flow] (nav.south) |- node[lbl, pos=0.3, right, text width=27mm, align=left] {60 с на спробу,\\немає просування,\\пробуксовка} (wait.east);
+\draw[flow] (wait.south) ++(0,0) |- ++(0,-0.6) -| node[lbl, pos=0.25, above] {30 с очікування або ліміт фраз} (fail.south);
+\node[lbl, text width=27mm] (lim) at (13.9,-1.65) {ліміт 180 с на завдання з будь-якого стану};
+\draw[flow] (lim) -- (fail);
+\node[lbl, text width=34mm] (any) at (0,-6.4) {«стоп» або скасування з будь-якого активного стану};
+\draw[flow] (any) -- (stop);
+\draw[flow] (stop) -- node[lbl, above] {зупинку} node[lbl, below] {підтверджено} (can);
+\draw[flow] (stop) -- node[lbl, right] {не зупинився за 5 с} (flt);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,30 @@
+% Voice message -> navigation task: the processing chain of chapter 2.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm, b/.style={blk, text width=23mm, minimum height=14mm, font=\smallfont}]
+\node[b] (aud) at (0,0) {Аудіофрагмент\\фрази};
+\node[b, fill=gray!12] (asr) at (3,0) {WhisperX\\(Replicate)\\→ текст};
+\node[b, fill=gray!12] (int) at (6,0) {Граматика\\або LLM\\→ кадр команди};
+\node[b, fill=gray!30] (val) at (9,0) {Незалежний\\валідатор};
+\node[b] (rt) at (12,0) {Маршрутизатор\\намірів};
+\draw[flow] (aud) -- (asr); \draw[flow] (asr) -- (int); \draw[flow] (int) -- (val); \draw[flow] (val) -- (rt);
+\node[b] (doa) at (6,-2.7) {«до мене»:\\пеленг за фразу\\+ кластери ніг};
+\node[b] (mem) at (9,-2.7) {«до місця»:\\пам’ять\\іменованих місць};
+\node[b] (vis) at (12,-2.7) {«знайди предмет»:\\RGB-D, пам’ять\\об’єктів, пошук};
+\draw[flow] (rt.south) -- (vis.north);
+\draw[flow] (rt.south) ++(0,-0.4) -| (mem.north);
+\draw[flow] (rt.south) ++(0,-0.4) -| (doa.north);
+\node[blk, fill=gray!30, text width=82mm, minimum height=13mm, font=\smallfont] (mgr) at (9,-5.1)
+  {Менеджер завдань і монітор: просторова ціль, ліміти, перевірка прибуття, пробуксовка};
+\draw[flow] (doa.south) -- (doa.south |- mgr.north);
+\draw[flow] (mem.south) -- (mem.south |- mgr.north);
+\draw[flow] (vis.south) -- (vis.south |- mgr.north);
+\node[b] (fb) at (6,-7.5) {Голосовий супровід\\(Piper, панель)};
+\node[b] (nav) at (12,-7.5) {Nav2\\+ шлюз руху};
+\draw[flow] (fb.north |- mgr.south) -- (fb.north);
+\draw[flow] (nav.north |- mgr.south) -- (nav.north);
+\draw[flow] (rt.east) -- ++(0.55,0) |- node[lbl, pos=0.3, right, text width=15mm, align=left] {стан,\\повтор,\\скасування} (mgr.east);
+\draw[dflow] (asr.south) -- ++(0,-8.55) -| (nav.south);
+\node[lbl, anchor=north] at (7.5,-9.35) {ключове слово «стоп» – аварійна зупинка в обхід інтерпретації};
+\end{tikzpicture}
+\end{document}

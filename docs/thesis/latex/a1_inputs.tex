@@ -1,0 +1,15 @@
+% A1 command interpretation: frame accuracy by input (N = 89). Source: a1_v2_text_piper_lesya_dmytro/commands.md
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[ybar, width=150mm, height=64mm, bar width=7mm, ymin=0, ymax=114, enlarge x limits=0.14,
+  xtick={1,2,3,4}, xticklabels={{Еталонний текст}, {Живий голос\\→ WhisperX}, {Голос Lesya\\→ WhisperX}, {Голос Piper\\→ WhisperX}},
+  xticklabel style={align=center}, ylabel={Правильний кадр, \%}, nodes near coords, legend columns=3,
+  legend style={at={(0.5,1.03)}, anchor=south}]
+\addplot[sB0] coordinates {(1,65) (2,66) (3,55) (4,31)};
+\addplot[sRaw] coordinates {(1,93) (2,94) (3,88) (4,81)};
+\addplot[sS] coordinates {(1,99) (2,99) (3,92) (4,81)};
+\legend{B0 – граматика, LLM без валідатора, S* – LLM + валідатор}
+\end{axis}
+\end{tikzpicture}
+\end{document}

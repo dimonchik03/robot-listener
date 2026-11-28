@@ -1,0 +1,26 @@
+% One T1 block (same person, start and DoA noise) driven by B0, S* and the oracle; ground-truth paths.
+\input{preamble}
+\input{scene_styles}
+\input{data/scene.tex}
+\input{data/t1_block.tex}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[plan, legend columns=3, legend style={at={(0.5,-0.13)}, anchor=north}]
+\scenewalls
+\scenefurniture
+\scenelabels
+\addplot[line width=1.1pt, dashed] table {data/t1_B0.csv};
+\addplot[line width=1.8pt] table {data/t1_S.csv};
+\addplot[line width=0.9pt, gray, dash dot] table {data/t1_ORACLE.csv};
+\legend{{B0: три фрази, хибне «прибув»}, {S*: успіх з першої фрази}, {еталон}}
+\draw[densely dotted, line width=0.6pt] (\personx,\persony) circle (0.3);
+\draw[densely dotted, line width=0.6pt] (\personx,\persony) circle (0.9);
+\fill (\personx,\persony) circle (0.07);
+\node[font=\smallfont, fill=white, inner sep=1pt] at (\personx,\persony+1.05) {людина та зона успіху 0,3–0,9 м};
+\draw[line width=0.8pt, fill=white] (\startx,\starty) circle (0.12);
+\node[font=\smallfont, anchor=north] at (\startx,\starty-0.14) {старт};
+\addplot[only marks, mark=square*, mark size=2.4pt] coordinates {(\endbx,\endby)};
+\addplot[only marks, mark=*, mark size=2.4pt] coordinates {(\endsx,\endsy)};
+\end{axis}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,53 @@
+% Common preamble of the thesis figures: XeLaTeX, Times New Roman, TikZ and pgfplots.
+% Each figure is a standalone file; build_figures.py compiles it and renders a PNG for the DOCX.
+\documentclass[border=2pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setotherlanguage{english}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric,shapes.misc,patterns,patterns.meta,backgrounds,
+  decorations.pathreplacing,matrix}
+\usepgfplotslibrary{groupplots}
+
+% Figures are placed at their natural width (≤ 165 mm), so these sizes are the printed sizes.
+\newcommand{\figfont}{\fontsize{11}{13}\selectfont}
+\newcommand{\smallfont}{\fontsize{9.5}{11}\selectfont}
+
+\pgfplotsset{
+  /pgf/number format/.cd, use comma, 1000 sep={},
+  /pgfplots/.cd,
+  every axis/.append style={font=\figfont, line width=0.5pt, tick style={line width=0.4pt, black},
+    axis line style={line width=0.5pt}},
+  every axis legend/.append style={draw=none, fill=none, font=\figfont, legend cell align=left,
+    /tikz/every even column/.append style={column sep=10pt}},
+  every node near coord/.append style={font=\smallfont, black},
+  % Grey levels and hatches stay readable in black-and-white print.
+  sB0/.style={area legend, fill=gray!12, draw=black, postaction={pattern={Lines[angle=45,distance=3.2pt,line width=0.45pt]}}},
+  sV1/.style={area legend, fill=gray!40, draw=black, postaction={pattern={Dots[distance=3pt,radius=0.55pt]}}},
+  sS/.style={area legend, fill=gray!75, draw=black},
+  sRaw/.style={area legend, fill=gray!45, draw=black, postaction={pattern={Lines[angle=-45,distance=3.2pt,line width=0.45pt]}}},
+  sOracle/.style={area legend, fill=white, draw=black, postaction={pattern={Hatch[angle=45,distance=4pt,line width=0.4pt]}}},
+}
+
+% Block-diagram styles.
+\tikzset{
+  >={Stealth[length=2.6mm,width=1.8mm]},
+  every picture/.append style={font=\figfont},
+  nohyph/.style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  blk/.style={draw, line width=0.6pt, align=center, minimum height=11mm, inner sep=2.2mm, fill=white, nohyph},
+  blkg/.style={blk, fill=gray!12},
+  blkd/.style={blk, fill=gray!30},
+  ext/.style={blk, dashed},
+  grp/.style={draw, line width=0.5pt, dashed, rounded corners=1.5mm, inner sep=3mm},
+  lbl/.style={font=\smallfont, align=center, nohyph},
+  flow/.style={->, line width=0.6pt},
+  dflow/.style={->, line width=0.6pt, dashed},
+  state/.style={draw, line width=0.6pt, rounded corners=2.5mm, align=center, minimum height=10mm, minimum width=27mm,
+    inner sep=1.8mm, fill=white, nohyph},
+}

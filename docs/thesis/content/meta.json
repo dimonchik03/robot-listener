@@ -1,0 +1,188 @@
+{
+  "title": "Інформаційна система мобільного робота-кур’єра з голосовою взаємодією та акустичним наведенням на мовця",
+  "faculty": "Факультет інформатики та обчислювальної техніки",
+  "department": "Кафедра інформаційних систем та технологій",
+  "programme": "Інформаційне забезпечення робототехнічних систем",
+  "speciality_code": "126",
+  "speciality": "Інформаційні системи та технології",
+  "udc": "004.896:004.934",
+  "head_of_department": "Олександр РОЛІК",
+  "year": "2026",
+  "student": {
+    "full_name": "Ващенко Дмитро Володимирович",
+    "full_name_dative": "Ващенку Дмитру Володимировичу",
+    "short_name": "Ващенко Д. В.",
+    "signature_name": "Дмитро ВАЩЕНКО",
+    "course": 2,
+    "group": "ІК-52мп"
+  },
+  "supervisor": {
+    "position": "доцент каф. ІСТ, к.т.н., доц.",
+    "full_name": "Олійник Володимир Валентинович",
+    "degree_short": "к.т.н., доц.",
+    "signature_name": "Володимир ОЛІЙНИК"
+  },
+  "reviewer": {
+    "position": "________________________________________",
+    "full_name": "________________________________________"
+  },
+  "task": {
+    "order_date": "«___» __________ 2026 р.",
+    "order_number": "________",
+    "deadline": "«___» __________ 2026 р.",
+    "object": "процес виконання кур’єрських завдань мобільним роботом у приміщенні.",
+    "input_data": "середовище моделювання Gazebo Harmonic і ROS 2 Jazzy; модель квартири 6 × 5 м із меблями; диференціальний робот із двовимірним лідаром (400 променів), RGB-D-камерою на висоті 1,0 м і модельованим пеленгом джерела звуку (похибка σ = 10°, викиди 5 %, пропуски 10 %); голосові команди українською мовою: тестовий набір 89 фраз семи категорій; розпізнавання мовлення WhisperX, інтерпретація команд великою мовною моделлю OpenAI зі структурованим виходом; швидкість руху до 0,25 м/с; ліміти: 60 с модельного часу на спробу навігації, 180 с на завдання, до трьох фраз користувача на завдання; допуск прибуття 0,25 м і 0,25 рад; точка під’їзду до людини на відстані 0,5–0,7 м.",
+    "tasks": "провести аналіз існуючих рішень голосового керування мобільними роботами, акустичної локалізації мовця та визначення цілей за візуальними даними; розробити метод інтерпретації голосових команд великою мовною моделлю з незалежним валідатором; розробити метод пофразового акустичного наведення на мовця з асоціацією лідарних кластерів кількох сканів; спроєктувати архітектуру, моделі даних і стани виконання інформаційної системи; реалізувати програмні компоненти та середовище моделювання; провести експериментальне порівняння системи з базовими варіантами та еталоном; розробити стартап-проєкт; підготувати пояснювальну записку та ілюстративний матеріал.",
+    "graphics": "структурна схема інформаційної системи; схема мовного конвеєра; діаграма станів виконання завдання; схема пофразового акустичного наведення на мовця; схема визначення цілі за RGB-D-даними; результати порівняння для сценарію «до мене»; результати порівняння інтерпретації команд; результати пошуку предметів і моніторингу виконання; показники стартап-проєкту.",
+    "publications": "відсутні.",
+    "issued": "«___» __________ 2026 р.",
+    "plan": [
+      [
+        "Аналіз предметної області та існуючих рішень, постановка задачі (переддипломна практика)",
+        "25.08.2026 – 19.10.2026",
+        ""
+      ],
+      [
+        "Розроблення методів і архітектури інформаційної системи",
+        "01.10.2026 – 31.10.2026",
+        ""
+      ],
+      [
+        "Програмна реалізація компонентів і середовища моделювання",
+        "15.10.2026 – 15.11.2026",
+        ""
+      ],
+      [
+        "Експериментальне дослідження сценаріїв «до мене», пошуку предметів і моніторингу",
+        "14.11.2026 – 20.11.2026",
+        ""
+      ],
+      [
+        "Оцінювання інтерпретації команд на тексті та голосі",
+        "21.11.2026 – 28.11.2026",
+        ""
+      ],
+      [
+        "Розроблення стартап-проєкту",
+        "до 05.12.2026",
+        ""
+      ],
+      [
+        "Оформлення пояснювальної записки та ілюстративного матеріалу",
+        "до 10.12.2026",
+        ""
+      ],
+      [
+        "Попередній захист і подання дисертації на кафедру",
+        "за графіком кафедри",
+        ""
+      ]
+    ]
+  },
+  "abstracts": [
+    {
+      "heading": "РЕФЕРАТ",
+      "paragraphs": [
+        "Магістерська дисертація: {stat:pages_total} с., {stat:figures} рис., {stat:tables} табл., {stat:appendices} додатки, {stat:references} джерел.",
+        "Актуальність. Мобільні роботи-кур’єри в приміщеннях здебільшого керуються через екран і їздять лише між заздалегідь заданими точками. Голосове керування природною мовою потребує поєднання розпізнавання мовлення, розуміння команди, визначення просторової цілі (людини, що говорить, або предмета, який могли переставити) і контролю виконання, а пряме використання великої мовної моделі не гарантує безпечності дії.",
+        "Мета роботи – підвищення ефективності виконання кур’єрських завдань мобільним роботом у приміщенні за рахунок інтеграції голосового керування на основі моделей перетворення мовлення на текст і великих мовних моделей, акустичного наведення на мовця та візуального визначення цільових об’єктів.",
+        "Об’єкт дослідження – процес виконання кур’єрських завдань мобільним роботом у приміщенні. Предмет дослідження – методи й програмні засоби перетворення голосових повідомлень на навігаційні завдання, акустичного наведення на мовця та визначення цільових об’єктів за візуальними й просторовими даними.",
+        "Методи дослідження: розпізнавання мовлення моделлю WhisperX, інтерпретація команд великою мовною моделлю зі структурованим виходом і незалежним валідатором, колова статистика й кластеризація лідарних даних, детекція об’єктів YOLOX і зворотне проєктування за глибиною, контрольований парний експеримент у середовищі моделювання ROS 2 і Gazebo з точними статистичними тестами.",
+        "Розроблено інформаційну систему з 11 пакетів ROS 2. Удосконалено метод акустичного наведення на мовця, що поєднує пофразовий пеленг з асоціацією кластерів ніг кількох лідарних сканів і рішенням з урахуванням неоднозначності; частка хибних цілей зменшилася з 51 % до нуля. Набув подальшого розвитку метод інтерпретації команд мовною моделлю з незалежним валідатором: точність розбору на живому голосі зросла з 66 до 99 % без зростання хибних рухових команд. У сценарії «до мене» успіх із першої фрази зріс з 43 до 76 %, показник SPL – з 0,38 до 0,63, а хибні повідомлення про прибуття зменшилися з 22 до одного на 44 пари епізодів. Визначення предметів за RGB-D-даними дає правильне положення в 94 % випадків проти 41 % для поєднання зображення з лідаром, а моніторинг із детектором пробуксовки усуває хибні повідомлення про прибуття за невидимих перешкод.",
+        "Практичне значення: програмні пакети можна використати як голосовий модуль для сервісних роботів на базі ROS 2, а експериментальний стенд – для порівняння методів у відтворюваних умовах. Розроблено стартап-проєкт голосового модуля для сервісних роботів."
+      ],
+      "keywords": "РОБОТ-КУР’ЄР, ГОЛОСОВЕ КЕРУВАННЯ, РОЗПІЗНАВАННЯ МОВЛЕННЯ, ВЕЛИКА МОВНА МОДЕЛЬ, ВАЛІДАЦІЯ КОМАНД, АКУСТИЧНА ЛОКАЛІЗАЦІЯ, НАВЕДЕННЯ НА МОВЦЯ, RGB-D, ROS 2, NAV2, WHISPERX"
+    },
+    {
+      "heading": "ABSTRACT",
+      "paragraphs": [
+        "Master’s thesis: {stat:pages_total} pages, {stat:figures} figures, {stat:tables} tables, {stat:appendices} appendices, {stat:references} references.",
+        "Relevance. Indoor courier robots are mostly operated through a touch screen and drive only between predefined points. Natural-language voice control requires speech recognition, command understanding, grounding of a spatial target (the person who speaks or an object that may have been moved) and execution monitoring, while using a large language model directly gives no guarantee that the resulting action is safe.",
+        "The aim of the work is to increase the efficiency of indoor courier tasks performed by a mobile robot through the integration of voice control based on speech-to-text models and large language models, acoustic approach to the speaker and visual detection of target objects.",
+        "The object of research is the process of performing courier tasks by a mobile robot indoors. The subject of research is the methods and software for turning voice messages into navigation tasks, approaching the speaker acoustically and locating target objects from visual and spatial data.",
+        "Research methods: speech recognition with WhisperX, command interpretation by a large language model with structured outputs and an independent validator, circular statistics and clustering of lidar data, YOLOX object detection with depth back-projection, and a controlled paired experiment in a ROS 2 and Gazebo simulation with exact statistical tests.",
+        "An information system of 11 ROS 2 packages has been developed. The method of acoustic approach to the speaker has been improved: it combines a per-utterance bearing with the association of leg clusters over several lidar scans and an ambiguity-aware decision, which reduced the share of wrong targets from 51 % to zero. The method of command interpretation by a language model has been further developed with an independent validator: on live voice the command frame accuracy rose from 66 to 99 % without more false motion commands. In the “come to me” scenario the first-utterance success rate rose from 43 to 76 %, SPL from 0.38 to 0.63, and false “arrived” reports fell from 22 to one in 44 paired episodes. RGB-D object localization places the estimate on the object in 94 % of cases versus 41 % for camera plus lidar, and monitoring with a wheel-slip detector eliminates false arrival reports at obstacles invisible to the sensors.",
+        "Practical value: the software packages can serve as a voice module for ROS 2 service robots, and the experimental test bench allows methods to be compared under reproducible conditions. A startup project of a voice module for service robots has been developed."
+      ],
+      "keywords": "COURIER ROBOT, VOICE CONTROL, SPEECH RECOGNITION, LARGE LANGUAGE MODEL, COMMAND VALIDATION, ACOUSTIC LOCALIZATION, SPEAKER APPROACH, RGB-D, ROS 2, NAV2, WHISPERX"
+    }
+  ],
+  "abbreviations": [
+    [
+      "ДІ",
+      "довірчий інтервал"
+    ],
+    [
+      "API",
+      "Application Programming Interface, прикладний програмний інтерфейс"
+    ],
+    [
+      "COCO",
+      "Common Objects in Context, набір даних для детекції об’єктів"
+    ],
+    [
+      "FLEURS",
+      "багатомовний набір даних для оцінювання розпізнавання мовлення"
+    ],
+    [
+      "GCC-PHAT",
+      "Generalized Cross-Correlation with Phase Transform, узагальнена взаємна кореляція з фазовим перетворенням"
+    ],
+    [
+      "IFR",
+      "International Federation of Robotics, Міжнародна федерація робототехніки"
+    ],
+    [
+      "JSON",
+      "JavaScript Object Notation, текстовий формат обміну даними"
+    ],
+    [
+      "LLM",
+      "Large Language Model, велика мовна модель"
+    ],
+    [
+      "MUSIC",
+      "Multiple Signal Classification, метод класифікації множинних сигналів"
+    ],
+    [
+      "Nav2",
+      "Navigation 2, навігаційний стек ROS 2"
+    ],
+    [
+      "RGB",
+      "кольорове зображення з червоним, зеленим і синім каналами"
+    ],
+    [
+      "RGB-D",
+      "кольорове зображення, доповнене картою глибини"
+    ],
+    [
+      "ROS 2",
+      "Robot Operating System 2, програмний каркас для роботів"
+    ],
+    [
+      "SDK",
+      "Software Development Kit, набір засобів розроблення"
+    ],
+    [
+      "SLAM",
+      "Simultaneous Localization and Mapping, одночасна локалізація та побудова карти"
+    ],
+    [
+      "SPL",
+      "Success weighted by Path Length, успішність, зважена за довжиною шляху"
+    ],
+    [
+      "SR",
+      "Success Rate, частка успішних епізодів (SR@1 – з першої фрази, SR@3 – не більше ніж за три фрази)"
+    ],
+    [
+      "WER",
+      "Word Error Rate, частка помилок на рівні слів"
+    ],
+    [
+      "YOLO, YOLOX",
+      "You Only Look Once, сімейство одноетапних детекторів об’єктів"
+    ]
+  ]
+}

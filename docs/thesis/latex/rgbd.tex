@@ -1,0 +1,19 @@
+% RGB-D object target: detector, depth back-projection, object memory, size rule, search and approach pose.
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm, b/.style={blk, text width=28mm, minimum height=15mm, font=\smallfont}]
+\node[b] (c) at (0,0) {Кольоровий кадр\\480 × 270, 3 Гц};
+\node[b, fill=gray!12] (y) at (3.85,0) {YOLOX-S: клас\\і рамка (стіл,\\стілець, диван)};
+\node[b] (dp) at (7.7,0) {Глибина в рамці\\→ точки в карті,\\фільтр стін};
+\node[b] (bl) at (11.55,0) {Найбільша зв’язна\\група: контур,\\розмір, висота};
+\draw[flow] (c) -- (y); \draw[flow] (y) -- (dp); \draw[flow] (dp) -- (bl);
+\node[b, fill=gray!12] (m) at (11.55,-2.8) {Пам’ять об’єктів:\\підтвердження,\\забування після\\3 промахів};
+\node[b] (sz) at (7.7,-2.8) {Категорія за\\довгою стороною:\\стілець / крісло /\\диван};
+\node[b] (q) at (3.85,-2.8) {Вибір екземпляра:\\кваліфікатор місця,\\найближчий};
+\node[b, fill=gray!30] (g) at (0,-2.8) {Точка під’їзду\\0,35 м від краю,\\предмет видно};
+\draw[flow] (bl) -- (m); \draw[flow] (m) -- (sz); \draw[flow] (sz) -- (q); \draw[flow] (q) -- (g);
+\node[b, dashed] (s) at (7.7,-5.3) {Активний пошук:\\огляд 4 × 90°,\\навчені місця};
+\draw[dflow] (q.south) |- node[lbl, pos=0.25, left] {предмета\\немає} (s.west);
+\draw[dflow] (s.east) -| node[lbl, pos=0.75, right] {нові кадри} (bl.south east);
+\end{tikzpicture}
+\end{document}

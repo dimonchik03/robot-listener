@@ -1,0 +1,16 @@
+% A1 by phrase category on the author's live voice through WhisperX. Source: a1_v2_text_piper_lesya_dmytro/commands.md
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[ybar, width=165mm, height=66mm, bar width=5mm, ymin=0, ymax=118, enlarge x limits=0.08,
+  xtick={1,...,7}, xticklabels={{Канонічні\\(25)}, {Перефразу-\\вання (31)}, {Запере-\\чення (6)}, {Невідоме\\місце (4)}, {Не команда\\(12)}, {Шум розпізна-\\вання (8)}, {Відповідь на\\уточнення (3)}},
+  xticklabel style={align=center, font=\smallfont}, ylabel={Правильний кадр, \%}, nodes near coords,
+  every node near coord/.append style={font=\fontsize{8}{9}\selectfont}, legend columns=3,
+  legend style={at={(0.5,1.03)}, anchor=south}]
+\addplot[sB0] coordinates {(1,100) (2,26) (3,67) (4,75) (5,92) (6,100) (7,0)};
+\addplot[sRaw] coordinates {(1,100) (2,100) (3,33) (4,100) (5,92) (6,100) (7,100)};
+\addplot[sS] coordinates {(1,100) (2,100) (3,100) (4,100) (5,92) (6,100) (7,100)};
+\legend{B0 – граматика, LLM без валідатора, S* – LLM + валідатор}
+\end{axis}
+\end{tikzpicture}
+\end{document}

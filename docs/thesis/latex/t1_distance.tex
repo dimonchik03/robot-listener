@@ -1,0 +1,24 @@
+% T1 "come to me": SR@3 and SPL by distance. Source: ros2_ws/logs/experiments/t1_full1/report.md
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=20mm},
+  width=80mm, height=60mm, ybar, /pgf/bar width=5.2mm, enlarge x limits=0.24, ymin=0,
+  xtick={1,2,3}, xticklabels={1 м,2 м,3 м}, xlabel={відстань до людини},
+  every node near coord/.append style={font=\fontsize{8.5}{10}\selectfont}]
+\nextgroupplot[ymax=119, ylabel={SR@3, \%}, title={а) успішність за три фрази}, nodes near coords,
+  legend to name=t1leg, legend columns=3]
+\addplot[sB0] coordinates {(1,95) (2,67) (3,78)};
+\addplot[sS] coordinates {(1,90) (2,93) (3,100)};
+\addplot[sOracle] coordinates {(1,100) (2,100) (3,100)};
+\legend{B0 – без покращень, S* – розроблена система, Еталон}
+\nextgroupplot[ymax=1.13, ylabel={SPL}, title={б) SPL},
+  yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=1, /pgf/number format/zerofill},
+  nodes near coords={\pgfmathprintnumber[fixed,precision=2,zerofill]{\pgfplotspointmeta}}]
+\addplot[sB0] coordinates {(1,0.29) (2,0.42) (3,0.52)};
+\addplot[sS] coordinates {(1,0.40) (2,0.79) (3,0.88)};
+\addplot[sOracle] coordinates {(1,0.65) (2,0.92) (3,0.93)};
+\end{groupplot}
+\node[anchor=north] at ($(group c1r1.south)!0.5!(group c2r1.south)+(0,-15mm)$) {\pgfplotslegendfromname{t1leg}};
+\end{tikzpicture}
+\end{document}

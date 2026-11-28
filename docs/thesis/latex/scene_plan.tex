@@ -1,0 +1,22 @@
+% Plan of the simulated apartment: walls (apartment.sdf), furniture (furniture.yaml), T1 start pose.
+\input{preamble}
+\input{scene_styles}
+\input{data/scene.tex}
+\input{data/t1_block.tex}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[plan]
+\scenewalls
+\scenefurniture
+\scenelabels
+\node[room] at (2.1,-0.25) {КУХНЯ};
+\node[room] at (-1.65,1.2) {СПАЛЬНЯ};
+\node[room] at (-1.0,0.15) {ВІТАЛЬНЯ};
+\node[font=\smallfont] at (0.2,-1.0) {перешкода};
+\draw[<-, line width=0.6pt] (1.2,-1.75) -- (0.35,-2.15) node[anchor=east, font=\smallfont, align=right] {двері кухні\\(місце збоїв A4)};
+\draw[line width=0.8pt, fill=white] (\startx,\starty) circle (0.12);
+\draw[->, line width=0.9pt] (\startx,\starty) -- ++(\startyaw:0.38);
+\node[font=\smallfont, anchor=north] at (\startx,\starty-0.14) {старт T1};
+\end{axis}
+\end{tikzpicture}
+\end{document}

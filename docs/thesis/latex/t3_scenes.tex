@@ -1,0 +1,19 @@
+% T3 object search: SR@3 by scene, 6 episodes per cell. Source: ros2_ws/logs/experiments/t3_pooled/report.md
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[xbar, width=112mm, height=150mm, bar width=2.7mm, xmin=0, xmax=112, enlarge y limits=0.07,
+  y dir=reverse, ytick={1,...,8},
+  yticklabels={Стіл на місці, Стіл переставлено, Диван на місці, Крісло на місці, Крісло переставлено,
+    Стілець на кухні, Стілець у вітальні, {Стілець у вітальні,\\переставлено}},
+  yticklabel style={align=right}, xlabel={SR@3, \%}, xtick={0,20,...,100},
+  nodes near coords, every node near coord/.append style={font=\fontsize{8}{9}\selectfont, anchor=west},
+  legend columns=2, legend style={at={(0.45,-0.08)}, anchor=north}, reverse legend]
+\addplot[sOracle] coordinates {(100,1) (100,2) (100,3) (100,4) (100,5) (100,6) (100,7) (100,8)};
+\addplot[sS] coordinates {(100,1) (100,2) (100,3) (100,4) (0,5) (17,6) (100,7) (100,8)};
+\addplot[sV1] coordinates {(67,1) (83,2) (67,3) (100,4) (0,5) (50,6) (17,7) (83,8)};
+\addplot[sB0] coordinates {(100,1) (0,2) (100,3) (100,4) (0,5) (67,6) (100,7) (83,8)};
+\legend{Еталон, V2 = S* – RGB-D, V1 – RGB + лідар, V0 = B0 – збережена точка}
+\end{axis}
+\end{tikzpicture}
+\end{document}

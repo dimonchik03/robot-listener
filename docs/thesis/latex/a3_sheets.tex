@@ -1,0 +1,101 @@
+% Illustrative material: A3 landscape sheets with the corner stamp of the IST guide v1.3 (Додаток 6, 185 × 40 mm).
+% Build: cd docs/thesis/latex && xelatex -output-directory=build a3_sheets.tex   (figure PDFs come from build_figures.py)
+\documentclass{article}
+\usepackage[a3paper, landscape, margin=0mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\newcommand{\topic}{Інформаційна система мобільного робота-кур’єра з голосовою взаємодією та акустичним наведенням на мовця}
+\newcommand{\student}{Ващенко Д. В.}
+\newcommand{\supervisor}{Олійник В. В.}
+\newcommand{\group}{ІК-52мп}
+
+% Frame: 20 mm left, 5 mm elsewhere. Stamp: 185 × 40 mm in the lower right corner of the frame.
+\newcommand{\sheet}[3]{% #1 sheet number, #2 illustration name, #3 content
+\begin{tikzpicture}[remember picture, overlay, x=1mm, y=1mm]
+  \coordinate (fl) at ($(current page.south west)+(20,5)$);
+  \coordinate (fr) at ($(current page.north east)+(-5,-5)$);
+  \draw[line width=0.7pt] (fl) rectangle (fr);
+  % stamp
+  \begin{scope}[shift={($(current page.south east)+(-5-185,5)$)}, line width=0.6pt, font=\fontsize{11}{12}\selectfont]
+    \draw (0,0) rectangle (185,40);
+    \foreach \y in {10,20,30} \draw (0,\y) -- (67,\y);
+    \draw (67,20) -- (185,20);
+    \draw (20,0) -- (20,40); \draw (45,20) -- (45,40); \draw (57,20) -- (57,40); \draw (67,0) -- (67,40);
+    \begin{scope}[font=\fontsize{10}{11}\selectfont]
+    \node[anchor=west] at (1,35) {Розробив};  \node[anchor=west] at (21,35) {\student};
+    \node[anchor=west] at (1,25) {Перевірив}; \node[anchor=west] at (21,25) {\supervisor};
+    \node[anchor=west] at (1,15) {Група};     \node[anchor=west] at (21,15) {\group};
+    \node[anchor=west, align=left, font=\fontsize{8.5}{9}\selectfont] at (1,5) {Позначення\\документа};
+    \node[anchor=west] at (21,5) {Додаток 1\quad Д#1};
+    \end{scope}
+    \begin{scope}[font=\fontsize{8}{9}\selectfont, text=black!70]
+    \node at (51,37.5) {Підпис}; \node at (62,37.5) {Дата};
+    \node at (51,27.5) {Підпис}; \node at (62,27.5) {Дата};
+    \end{scope}
+    \node[text width=112mm, align=center, font=\fontsize{12}{14}\selectfont\bfseries] at (126,30) {\topic};
+    \node[text width=112mm, align=center, font=\fontsize{13}{15}\selectfont\bfseries] at (126,10) {#2};
+  \end{scope}
+  % content area: inside the frame, above the stamp
+  \node[anchor=north, text width=380mm, align=center, font=\fontsize{20}{24}\selectfont\bfseries]
+    at ($(current page.north)+(7.5,-14)$) {#2};
+  \node[anchor=center] at ($(current page.center)+(7.5,6)$) {#3};
+\end{tikzpicture}
+\null\newpage}
+
+\newcommand{\fig}[2]{\includegraphics[#1]{build/#2.pdf}}
+
+\begin{document}
+\hyphenpenalty=10000\exhyphenpenalty=10000
+\sheet{1}{Структурна схема інформаційної системи}{\fig{height=205mm}{architecture}}
+\sheet{2}{Схема мовного конвеєра}{\fig{width=300mm}{pipeline}}
+\sheet{3}{Діаграма станів виконання завдання}{\fig{height=205mm}{states}}
+\sheet{4}{Схема пофразового акустичного наведення на мовця}{%
+  \begin{minipage}[c]{215mm}\centering\fig{width=215mm}{acoustic}\end{minipage}\hspace{10mm}%
+  \begin{minipage}[c]{150mm}\centering\fig{width=150mm}{scene_plan}\end{minipage}}
+\sheet{5}{Схема визначення цілі за RGB-D-даними}{\fig{width=340mm}{rgbd}}
+\sheet{6}{Результати порівняння для сценарію «до мене»}{%
+  \begin{minipage}[c]{195mm}\centering\fig{width=190mm}{t1_distance}\\[8mm]\fig{width=180mm}{a2_ladder}\end{minipage}\hspace{8mm}%
+  \begin{minipage}[c]{170mm}\centering\fig{width=165mm}{t1_trajectories}\end{minipage}}
+\sheet{7}{Результати порівняння інтерпретації команд}{%
+  \begin{minipage}[c]{340mm}\centering\fig{width=250mm}{a1_inputs}\\[10mm]\fig{width=270mm}{a1_categories}\end{minipage}}
+\sheet{8}{Результати пошуку предметів і моніторингу виконання}{%
+  \begin{minipage}[c]{160mm}\centering\fig{height=200mm}{t3_scenes}\end{minipage}\hspace{10mm}%
+  \begin{minipage}[c]{205mm}\centering\fig{width=200mm}{t3_position}\\[10mm]\fig{width=200mm}{a4_handover}\end{minipage}}
+% Д9: key startup indicators, taken from chapter 5 (tables s5-idea, s5-swot, s5-basic, s5-behaviour, s5-positioning, s5-price).
+\sheet{9}{Показники стартап-проєкту «Robot Listener SDK»}{%
+  \fontsize{18}{23}\selectfont\renewcommand{\arraystretch}{1.3}%
+  \begin{minipage}[c]{380mm}
+  \textbf{Ідея:} програмний модуль для роботів на ROS 2, що перетворює голосові команди українською мовою на безпечні
+  навігаційні завдання – виклик «до мене», поїздку до місця, пошук предмета, зупинку – з контролем виконання та голосовим
+  звітом. Перевірено в симуляції: точність розбору команд 99 \% проти 65 \% у граматики; успіх «до мене» з першої фрази
+  76 \% проти 43 \%.\\[5mm]
+  \begin{tabular}{|p{186mm}|p{186mm}|}\hline
+  \textbf{Сильні сторони:} розуміння вільних українських формулювань із валідатором; наведення на мовця й пошук
+  предметів голосом; контроль виконання з голосовим повідомленням про збій; готові пакети ROS 2 і стенд оцінювання. &
+  \textbf{Слабкі сторони:} залежність від хмарних сервісів і мережі, затримка кілька секунд; перевірено лише в
+  симуляції; змінні витрати на кожну фразу; мала команда, немає бренду. \\\hline
+  \textbf{Можливості:} зростання продажів роботів для логістики й гостинності; вимоги інтерфейсу державною мовою;
+  брак української мови в голосових SDK; поширення ROS 2 і моделі RaaS; здешевлення хмарних моделей. &
+  \textbf{Загрози:} вбудовані голосові функції у великих виробників; зміна цін хмарних постачальників; вимоги ЄС до ШІ,
+  машин і персональних даних; безкоштовні відкриті фреймворки; недовіра до голосового керування рухом. \\\hline
+  \end{tabular}\\[6mm]
+  \begin{tabular}{|p{90mm}|p{282mm}|}\hline
+  Цільові групи & інтегратори й дистриб’ютори сервісних роботів в Україні (основна), розробники роботів на ROS 2,
+  університети й дослідницькі лабораторії \\\hline
+  Базова стратегія розвитку & спеціалізація на основі диференціації; відкрите ядро + підписка на робота + інтеграційні послуги \\\hline
+  Конкурентна поведінка & заняття конкурентної ніші: роботи без голосового інтерфейсу або лише з іншомовним \\\hline
+  Позиціонування & «розуміє українською», «не рушить без потреби», «чесно каже, коли не впорався» \\\hline
+  Межі ціни & 50–150 дол. США на робота на місяць; академічна ліцензія на відкрите ядро – безкоштовно \\\hline
+  Збут & прямий продаж інтеграторам і розробникам (демонстрація, пілот, підтримка), онлайн для університетів,
+  оператори – через партнерів-інтеграторів \\\hline
+  \end{tabular}
+  \end{minipage}}
+\end{document}

@@ -1,0 +1,58 @@
+{
+ "a1_categories": {
+  "height_mm": 70.0,
+  "width_mm": 165.3
+ },
+ "a1_inputs": {
+  "height_mm": 69.2,
+  "width_mm": 149.8
+ },
+ "a2_ladder": {
+  "height_mm": 72.3,
+  "width_mm": 152.5
+ },
+ "a4_handover": {
+  "height_mm": 62.4,
+  "width_mm": 147.2
+ },
+ "acoustic": {
+  "height_mm": 91.1,
+  "width_mm": 150.0
+ },
+ "architecture": {
+  "height_mm": 120.8,
+  "width_mm": 171.0
+ },
+ "pipeline": {
+  "height_mm": 109.8,
+  "width_mm": 172.0
+ },
+ "rgbd": {
+  "height_mm": 69.7,
+  "width_mm": 167.0
+ },
+ "scene_plan": {
+  "height_mm": 124.4,
+  "width_mm": 164.8
+ },
+ "states": {
+  "height_mm": 124.6,
+  "width_mm": 173.2
+ },
+ "t1_distance": {
+  "height_mm": 77.1,
+  "width_mm": 164.0
+ },
+ "t1_trajectories": {
+  "height_mm": 135.2,
+  "width_mm": 148.6
+ },
+ "t3_position": {
+  "height_mm": 62.5,
+  "width_mm": 139.8
+ },
+ "t3_scenes": {
+  "height_mm": 157.1,
+  "width_mm": 137.3
+ }
+}

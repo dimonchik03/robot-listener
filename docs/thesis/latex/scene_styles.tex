@@ -1,0 +1,10 @@
+% Styles of the apartment plan (included by scene_plan.tex and t1_trajectories.tex).
+\tikzset{
+  wall/.style={fill=gray!60, draw=black, line width=0.4pt},
+  obstacle/.style={fill=gray!22, draw=black, line width=0.4pt},
+  furniture/.style={fill=gray!7, draw=black, line width=0.6pt},
+  furnlabel/.style={font=\smallfont},
+  room/.style={font=\figfont, text=gray!65!black},
+}
+\pgfplotsset{plan/.style={axis equal image, width=150mm, xmin=-3.15, xmax=3.15, ymin=-2.65, ymax=2.65,
+  xlabel={$x$, м}, ylabel={$y$, м}, xtick={-3,...,3}, ytick={-2,...,2}, clip=false}}

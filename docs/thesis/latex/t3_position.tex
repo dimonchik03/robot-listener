@@ -1,0 +1,14 @@
+% T3 table G: share of position estimates on the object, same detections. Source: t3_pooled/report.md
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[ybar, width=140mm, height=62mm, bar width=9mm, ymin=0, ymax=114, enlarge x limits=0.16,
+  xtick={1,2,3,4}, xticklabels={{стільці (2199)}, {диван (392)}, {стіл (518)}, {усі (3109)}},
+  ylabel={На предметі, \%}, nodes near coords, legend columns=2,
+  legend style={at={(0.5,1.03)}, anchor=south}]
+\addplot[sV1] coordinates {(1,37) (2,26) (3,72) (4,41)};
+\addplot[sS] coordinates {(1,92) (2,100) (3,98) (4,94)};
+\legend{V1 – RGB + лідар, V2 – RGB-D}
+\end{axis}
+\end{tikzpicture}
+\end{document}
