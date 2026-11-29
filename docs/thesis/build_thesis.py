@@ -163,6 +163,22 @@ stats.update({
     'appendices': str(sum(b['type'] == 'appendix' for b in blocks)),
     'references': str(len(order)),
 })
+
+
+def uk_count(n, one, few, many):
+    """«83 джерела», «2 додатки», «11 додатків»: the noun agrees with the number."""
+    n = int(n)
+    if n % 10 == 1 and n % 100 != 11:
+        word = one
+    elif 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        word = few
+    else:
+        word = many
+    return f'{n} {word}'
+
+
+stats['references_uk'] = uk_count(stats['references'], 'джерело', 'джерела', 'джерел')
+stats['appendices_uk'] = uk_count(stats['appendices'], 'додаток', 'додатки', 'додатків')
 STAT = re.compile(r'\{stat:(\w+)\}')
 
 

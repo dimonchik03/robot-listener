@@ -33,5 +33,7 @@
  "c1_batra2020": "Batra D., Gokaslan A., Kembhavi A. et al. ObjectNav Revisited: On Evaluation of Embodied Agents Navigating to Objects. arXiv:2006.13171. 2020. URL : https://arxiv.org/abs/2006.13171 (дата звернення: 28.11.2026).",
  "c1_macenski2020": "Macenski S., Martín F., White R., Ginés Clavero J. The Marathon 2: A Navigation System. 2020 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS). 2020. P. 2718–2725. DOI: 10.1109/IROS45743.2020.9341207.",
  "c1_macenski2021": "Macenski S., Jambrecic I. SLAM Toolbox: SLAM for the dynamic world. Journal of Open Source Software. 2021. Vol. 6, No. 61. Art. 2783. DOI: 10.21105/joss.02783.",
- "c1_macenski2023": "Macenski S., Singh S., Martín F., Ginés J. Regulated pure pursuit for robot path tracking. Autonomous Robots. 2023. Vol. 47, No. 6. P. 685–694. DOI: 10.1007/s10514-023-10097-6."
+ "c1_macenski2023": "Macenski S., Singh S., Martín F., Ginés J. Regulated pure pursuit for robot path tracking. Autonomous Robots. 2023. Vol. 47, No. 6. P. 685–694. DOI: 10.1007/s10514-023-10097-6.",
+ "calmes2007": "Calmes L., Wagner H., Schiffer S., Lakemeyer G. Combining Sound Localization and Laser-based Object Recognition. Multidisciplinary Collaboration for Socially Assistive Robotics : Papers from the 2007 AAAI Spring Symposium. Stanford, 2007. P. 1–6. URL : https://kbsg.rwth-aachen.de/~schiffer/bib/aaaiss2007soulabor.pdf (дата звернення: 29.11.2026).",
+ "shi2023": "Shi Z., Zhang L., Wang D. Audio–Visual Sound Source Localization and Tracking Based on Mobile Robot for The Cocktail Party Problem. Applied Sciences. 2023. Vol. 13, No. 10. Art. 6056. DOI: 10.3390/app13106056."
 }

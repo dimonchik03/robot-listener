@@ -13,9 +13,10 @@
 \node[room] at (-1.65,1.2) {СПАЛЬНЯ};
 \node[room] at (-1.0,0.15) {ВІТАЛЬНЯ};
 \node[font=\smallfont] at (0.2,-1.0) {перешкода};
-\draw[<-, line width=0.6pt] (1.2,-1.75) -- (0.35,-2.15) node[anchor=east, font=\smallfont, align=right] {двері кухні\\(місце збоїв A4)};
+\draw[<-, line width=0.6pt] (1.15,-2.25) -- (0.35,-2.2) node[anchor=east, font=\smallfont, align=right] {двері кухні\\(місце збоїв A4)};
 \draw[line width=0.8pt, fill=white] (\startx,\starty) circle (0.12);
-\draw[->, line width=0.9pt] (\startx,\starty) -- ++(\startyaw:0.38);
+% Heading arrow in axis units: a polar ++(angle:radius) inside a pgfplots axis is not scaled by the axis.
+\draw[->, line width=0.9pt] (\startx,\starty) -- ({\startx+0.38*cos(\startyaw)},{\starty+0.38*sin(\startyaw)});
 \node[font=\smallfont, anchor=north] at (\startx,\starty-0.14) {старт T1};
 \end{axis}
 \end{tikzpicture}
