@@ -696,7 +696,8 @@ for bi, b in enumerate(blocks):
                     run.bold = ri == 0
                     if ri == 0:
                         cp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    cp.paragraph_format.keep_with_next = ri == 0 or (len(rows) <= 6)
+                    # Short tables never split; 'keep' does the same for a longer one.
+                    cp.paragraph_format.keep_with_next = ri == 0 or len(rows) <= 6 or bool(b.get('keep'))
         fixed_layout(tb, widths)
         if b.get('note'):
             para('Примітка – ' + b['note'], before=6)

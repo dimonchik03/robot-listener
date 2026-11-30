@@ -64,8 +64,9 @@
 \sheet{6}{Результати порівняння для сценарію «до мене»}{%
   \begin{minipage}[c]{195mm}\centering\fig{width=190mm}{t1_distance}\\[8mm]\fig{width=180mm}{a2_ladder}\end{minipage}\hspace{8mm}%
   \begin{minipage}[c]{170mm}\centering\fig{width=165mm}{t1_trajectories}\end{minipage}}
+% Two stacked charts no taller than ~205 mm, so the lower one ends above the 40 mm stamp.
 \sheet{7}{Результати порівняння інтерпретації команд}{%
-  \begin{minipage}[c]{340mm}\centering\fig{width=250mm}{a1_inputs}\\[10mm]\fig{width=270mm}{a1_categories}\end{minipage}}
+  \begin{minipage}[c]{340mm}\centering\fig{width=210mm}{a1_inputs}\\[8mm]\fig{width=235mm}{a1_categories}\end{minipage}}
 \sheet{8}{Результати пошуку предметів і моніторингу виконання}{%
   \begin{minipage}[c]{160mm}\centering\fig{height=200mm}{t3_scenes}\end{minipage}\hspace{10mm}%
   \begin{minipage}[c]{205mm}\centering\fig{width=200mm}{t3_position}\\[10mm]\fig{width=200mm}{a4_handover}\end{minipage}}
@@ -75,7 +76,7 @@
   \begin{minipage}[c]{380mm}
   \textbf{Ідея:} програмний модуль для роботів на ROS 2, що перетворює голосові команди українською мовою на безпечні
   навігаційні завдання – виклик «до мене», поїздку до місця, пошук предмета, зупинку – з контролем виконання та голосовим
-  звітом. Перевірено в симуляції: точність розбору команд 99 \% проти 65 \% у граматики (89 записів одного мовця);
+  звітом. Перевірено в симуляції: точність розбору команд 99 \% проти 66 \% у граматики (89 записів одного мовця);
   успіх «до мене» з першої фрази 76 \% проти 43 \% (команди подавалися текстом).\\[5mm]
   \begin{tabular}{|p{186mm}|p{186mm}|}\hline
   \textbf{Сильні сторони:} розуміння вільних українських формулювань із валідатором; наведення на мовця й пошук

@@ -7,7 +7,9 @@ hardware and in audio simulation, mock text otherwise) both call route().
 Tier 0 is the word «стоп» and its synonyms: checked by the grammar on the raw
 string BEFORE any interpreter and published straight to /fast_stop. It never
 waits for the cloud and is identical in every mode, so it is a safety
-invariant, not part of the comparison.
+invariant, not part of the comparison. A stop worded otherwise («Почекай, не
+їдь») reaches /fast_stop too once the interpreter returns intent 'stop' - late
+by the interpretation time, but never dropped (it was, until 2026-11-30).
 
 Parameter intent_mode (comparison A1, docs/baseline-comparison-plan.md):
   grammar   frozen regex grammar (baseline B0)
@@ -140,18 +142,21 @@ class IntentRouter(Node):
     # construction fail with a confusing TypeError.
     def route(self, text, t_start, t_end):
         if self.is_stop(text):
-            stop = FastStop()
-            # header.stamp is the keyword OFFSET: measuring from onset is
-            # physically impossible, the word itself lasts 300-400 ms.
-            stop.header.stamp = t_end
-            stop.engage = True
-            stop.reason = 'kws_stop'
-            self.stop_pub.publish(stop)
+            self.fast_stop(t_end, 'kws_stop')
             self.publish_parsed(text, {'intent': 'stop', 'source': 'tier0'}, None, {})
             self.get_logger().warn('FAST STOP')
             return
         # Interpretation may take seconds (cloud): never on the executor thread.
         self.pool.submit(self.interpret_and_dispatch, text, t_start, t_end)
+
+    def fast_stop(self, t_end, reason):
+        stop = FastStop()
+        # header.stamp is the keyword OFFSET: measuring from onset is
+        # physically impossible, the word itself lasts 300-400 ms.
+        stop.header.stamp = t_end
+        stop.engage = True
+        stop.reason = reason
+        self.stop_pub.publish(stop)
 
     @staticmethod
     def is_stop(text):
@@ -197,7 +202,13 @@ class IntentRouter(Node):
             template = PROBLEM_TEXT.get(problem, PROBLEM_TEXT['unknown_intent'])
             self.say(template % (spoken, spoken) if '%s' in template else template)
             return
-        if kind in CONTROLS:
+        if kind == 'stop':
+            # Tier 0 missed the wording, the interpreter did not: stop anyway.
+            # Without this branch the A1 frame counted as correct while the
+            # robot kept driving.
+            self.fast_stop(t_end, 'interpreted_stop')
+            self.get_logger().warn('FAST STOP (interpreted: %r)' % text)
+        elif kind in CONTROLS:
             self.task_control(kind)
         elif kind == 'come_here':
             msg = ComeHereIntent()
