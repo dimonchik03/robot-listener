@@ -57,7 +57,16 @@ if args.update_map:
     old_stats = json.loads((W / 'stats.json').read_text()) if (W / 'stats.json').exists() else {}
     (W / 'stats.json').write_text(json.dumps(stats, indent=1) + '\n')
 
-# Last page of every numbered chapter should be at least half full (rule H03).
+# No empty line at the top of a page. The builder separates headings, figures, formulas and tables from the text with
+# empty lines; when such a line lands first on a page, the first text line of that page is recorded in
+# work/page-tops.json (without spaces, up to 60 characters) and the next build pass leaves the empty line out before
+# the block that starts with it. A record stays while that line is still the first line of its page.
+tops_file = W / 'page-tops.json'
+old_tops = set(json.loads(tops_file.read_text())) if tops_file.exists() else set()
+tops, empty_top = [], []
+
+# Last page of every numbered chapter: at least a third full, i.e. ten lines (the department's 2026 template).
+# The key keeps its old name, 'chapter_last_page_under_half'.
 chapter_starts = sorted(v for k, v in mp.items() if re.match(r'^(\d+ |ВСТУП|ВИСНОВКИ|РЕКОМЕНДАЦІЇ|ПЕРЕЛІК ВИКОР)', k))
 half_empty, overflow = [], []
 with pdfplumber.open(str(pdf)) as doc:
@@ -67,9 +76,17 @@ with pdfplumber.open(str(pdf)) as doc:
             continue
         if page.width < 700 and any(c['x0'] < 69 or c['x1'] > 569 or c['bottom'] > 790 for c in chars) and i > 1:
             overflow.append(i)
+        if first_main <= i < refs_page:
+            offset = min([c['top'] for c in chars] + [im['top'] for im in page.images]) - 56.7
+            lines = [l for l in pages[i - 1].split('\n') if l.strip() and not l.strip().isdigit()]
+            key = norm(lines[0])[:60] if lines else ''
+            if key and (offset > 10 or key in old_tops):
+                tops.append(key)
+            if offset > 10 and (not key or key in old_tops):
+                empty_top.append(i)      # recorded already, yet the empty line is still there: the builder could not match it
         if i + 1 in chapter_starts and i >= first_main:
             fill = (max(c['bottom'] for c in chars) - 56.7) / (841.9 - 113.4)
-            if fill < 0.5:
+            if fill < 1 / 3:
                 half_empty.append((i, round(fill, 2)))
 
 d = Document(args.docx)
@@ -83,11 +100,14 @@ for sec in d.sections:
 result = {
     'pdf': str(pdf), 'pages_total': len(pages), 'pages_main': stats['pages_main'],
     'main_part_from_to': [first_main, refs_page - 1],
-    'toc_verified': toc_ok, 'chapter_last_page_under_half': half_empty,
+    'toc_verified': toc_ok and set(tops) == old_tops, 'chapter_last_page_under_half': half_empty,
+    'pages_starting_with_empty_line': empty_top,
     'possible_margin_overflow_pages': overflow,
     'figures': manifest['figures'], 'tables': manifest['tables'], 'references': manifest['references'],
     'words': manifest['words'],
 }
+if args.update_map:
+    tops_file.write_text(json.dumps(sorted(tops), ensure_ascii=False, indent=1) + '\n')
 (W / 'audit-result.json').write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n')
 (rd / 'all-text.txt').write_text('\n\n'.join(f'PAGE {i + 1}\n{t}' for i, t in enumerate(pages)))
 print(json.dumps(result, ensure_ascii=False, indent=1))

@@ -1,0 +1,33 @@
+% Slide figure: one T1 block (same person, start and DoA noise) driven by B0, S* and the oracle; ground truth.
+% Same data as latex/t1_trajectories.tex (data/t1_*.csv, data/t1_block.tex).
+\input{preamble}
+\input{slidefig}
+\input{data/scene.tex}
+\input{data/t1_block.tex}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[axis equal image, scale only axis, width=66mm, xmin=-3.1, xmax=3.1, ymin=-2.6, ymax=2.6, clip=false,
+  hide axis, legend columns=1,
+  legend style={at={(0.0,-0.03)}, anchor=north west, font=\smallfont, row sep=-1pt}]
+\scenewalls
+\scenefurniture
+\scenelabels
+\addplot[line width=4pt, cS!30, line cap=round, line join=round] table {data/t1_ORACLE.csv};
+\addlegendentry{еталон: істинна поза людини}
+\addplot[line width=1.2pt, bad, dashed] table {data/t1_B0.csv};
+\addlegendentry{B0: три фрази, хибне «прибув»}
+\addplot[line width=1.6pt, cS] table {data/t1_S.csv};
+\addlegendentry{S*: успіх із першої фрази}
+\draw[densely dotted, line width=0.6pt, good] (\personx,\persony) circle (0.3);
+\draw[densely dotted, line width=0.6pt, good] (\personx,\persony) circle (0.9);
+\fill[good] (\personx,\persony) circle (0.09);
+\node[font=\smallfont, text=good, anchor=east] at (\personx-0.95,\persony) {людина};
+\node[font=\tinyfont, text=good, anchor=north] at (\personx,\persony-0.92) {зона успіху 0,3–0,9 м};
+\draw[line width=0.8pt, draw=ink, fill=white] (\startx,\starty) circle (0.12);
+\node[font=\smallfont, anchor=west] at (\startx+0.16,\starty) {старт};
+\addplot[forget plot, only marks, mark=square*, mark size=2.3pt, bad] coordinates {(\endbx,\endby)};
+\node[font=\tinyfont, text=bad, anchor=south west] at (\endbx+0.1,\endby+0.05) {кінець B0};
+\addplot[forget plot, only marks, mark=*, mark size=2.3pt, cS] coordinates {(\endsx,\endsy)};
+\end{axis}
+\end{tikzpicture}
+\end{document}

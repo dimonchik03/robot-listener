@@ -1,0 +1,34 @@
+% Slide figure: A2 ladder of the acoustic approach (offline replay, N = 45). Numbers as in latex/a2_ladder.tex.
+\input{preamble}
+\input{slidefig}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[xbar stacked, scale only axis, width=58mm, height=37mm, bar width=5.8mm, xmin=0, xmax=100,
+  ymin=-0.6, ymax=3.6, y dir=reverse, ytick={0,1,2,3}, xtick={0,25,50,75,100},
+  axis x line*=bottom, axis y line*=left, y axis line style={draw=none}, ytick style={draw=none},
+  yticklabels={{A2.0: лише пеленг},{A2.1 = \textbf{B0}: 1 кадр, 1 скан},{A2.2: + пеленг за фразу},{A2.3 = \textbf{S*}: + кілька сканів}},
+  xlabel={частка рішень, \%}, legend columns=3,
+  legend style={at={(0.12,-0.36)}, anchor=north, /tikz/every even column/.append style={column sep=7pt}}]
+\addplot[area legend, fill=cS, draw=none] coordinates {(27,0) (49,1) (60,2) (78,3)};
+\addplot[area legend, fill=cRaw, draw=none] coordinates {(0,0) (0,1) (2,2) (22,3)};
+\addplot[area legend, fill=bad!85, draw=none] coordinates {(73,0) (51,1) (38,2) (0,3)};
+\legend{правильна ціль, без цілі: уточнення, хибна ціль}
+\coordinate (lab1) at (axis cs:13.5,0);
+\coordinate (lab2) at (axis cs:24.5,1);
+\coordinate (lab3) at (axis cs:30,2);
+\coordinate (lab4) at (axis cs:39,3);
+\coordinate (lab5) at (axis cs:63.5,0);
+\coordinate (lab6) at (axis cs:74.5,1);
+\coordinate (lab7) at (axis cs:81,2);
+\coordinate (lab8) at (axis cs:89,3);
+\end{axis}
+\node[text=white, font=\figfont\bfseries] at (lab1) {27};
+\node[text=white, font=\figfont\bfseries] at (lab2) {49};
+\node[text=white, font=\figfont\bfseries] at (lab3) {60};
+\node[text=white, font=\figfont\bfseries] at (lab4) {78};
+\node[text=white, font=\figfont\bfseries] at (lab5) {73};
+\node[text=white, font=\figfont\bfseries] at (lab6) {51};
+\node[text=white, font=\figfont\bfseries] at (lab7) {38};
+\node[text=ink, font=\figfont\bfseries] at (lab8) {22};
+\end{tikzpicture}
+\end{document}

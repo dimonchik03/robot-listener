@@ -1,0 +1,10 @@
+% QR code with the link to the project repository (appendix В).
+% The same URL is written out in content/97-appendix-c.json: change both together.
+\input{preamble}
+\usepackage{qrcode}
+\begin{document}
+\begin{tikzpicture}
+% The white margin is the quiet zone a reader needs around the code.
+\node[inner sep=5mm] {\qrcode[height=42mm, level=M, nolink]{https://github.com/dimonchik03/robot-listener}};
+\end{tikzpicture}
+\end{document}

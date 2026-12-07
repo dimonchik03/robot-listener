@@ -1,0 +1,29 @@
+% Slide figure: T3 object search, SR@3 by scene, 6 episodes per cell. Numbers as in latex/t3_scenes.tex.
+\input{preamble}
+\input{slidefig}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[ybar=1.2pt, scale only axis, width=158mm, height=29mm, bar width=3.0mm, ymin=0, ymax=114,
+  xmin=0.5, xmax=8.5, xtick={1,...,8}, ytick={0,50,100}, xtick style={draw=none},
+  xticklabel style={align=center, font=\smallfont},
+  xticklabels={{Стіл\\на місці},{\textbf{Стіл}\\\textbf{переставлено}},{Диван\\на місці},{Крісло\\на місці},
+    {\textbf{Крісло}\\\textbf{переставлено}},{Стілець\\на кухні},{Стілець\\у вітальні},
+    {\textbf{Стілець у віт.}\\\textbf{переставлено}}},
+  ylabel={SR@3, \%}, axis x line*=bottom, axis y line*=left, legend columns=4,
+  legend style={at={(0.5,1.07)}, anchor=south, /tikz/every even column/.append style={column sep=9pt}}]
+% scenes where the object was moved after it had been taught
+\fill[cRaw!20] (axis cs:1.5,0) rectangle (axis cs:2.5,114);
+\fill[cRaw!20] (axis cs:4.5,0) rectangle (axis cs:5.5,114);
+\fill[cRaw!20] (axis cs:7.5,0) rectangle (axis cs:8.5,114);
+\addplot[sB0] coordinates {(1,100) (2,0) (3,100) (4,100) (5,0) (6,67) (7,100) (8,83)};
+\addplot[sV1] coordinates {(1,67) (2,83) (3,67) (4,100) (5,0) (6,50) (7,17) (8,83)};
+\addplot[sS] coordinates {(1,100) (2,100) (3,100) (4,100) (5,0) (6,17) (7,100) (8,100)};
+\addplot[sOracle] coordinates {(1,100) (2,100) (3,100) (4,100) (5,100) (6,100) (7,100) (8,100)};
+\legend{V0 = B0: збережена точка, V1: RGB + лідар, V2 = S*: RGB-D, еталон}
+\node[font=\tinyfont\bfseries, text=ink!70, anchor=south, inner sep=0.6pt] at ([xshift=-5.13mm]axis cs:2,0) {0};
+\node[font=\tinyfont\bfseries, text=ink!70, anchor=south, inner sep=0.6pt] at ([xshift=-5.13mm]axis cs:5,0) {0};
+\node[font=\tinyfont\bfseries, text=cV1!60!black, anchor=south, inner sep=0.6pt] at ([xshift=-1.71mm]axis cs:5,0) {0};
+\node[font=\tinyfont\bfseries, text=cS, anchor=south, inner sep=0.6pt] at ([xshift=1.71mm]axis cs:5,0) {0};
+\end{axis}
+\end{tikzpicture}
+\end{document}

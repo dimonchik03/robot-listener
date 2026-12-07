@@ -1,0 +1,688 @@
+% Defence slides of the master's thesis (Beamer, XeLaTeX, 16:9 on a 192 x 108 mm page).
+%
+%   ~/.venvs/thesis/bin/python docs/thesis/presentation/build_slides.py
+%
+% Charts: build/fig/a1_inputs.pdf is compiled from the source of the explanatory note (latex/a1_inputs.tex)
+% against presentation/preamble.tex; the other charts are figs/*.tex, drawn 1:1 for the slides.
+% Schemes are drawn here. Numbers come from content/40-ch4.json … 42-ch4.json and 90-conclusions.json:
+% change them there first.
+\documentclass[aspectratio=169,11pt,t]{beamer}
+\geometry{papersize={192mm,108mm}}
+\usetheme[progressbar=none,numbering=fraction,sectionpage=none]{metropolis}
+\usefonttheme{professionalfonts}
+\usepackage{fontspec}
+\setsansfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic, BoldFont=*-SemiBold,
+  BoldItalicFont=*-SemiBoldItalic]
+\setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic, BoldFont=*-SemiBold,
+  BoldItalicFont=*-SemiBoldItalic]
+\setmonofont{FiraMono}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, Scale=0.86]
+\usepackage{unicode-math}
+\setmathfont{FiraMath-Regular.otf}
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setotherlanguage{english}
+\newfontfamily\cyrillicfonttt{FiraMono}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, Scale=0.86]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric,shapes.misc,backgrounds}
+\usepackage{booktabs,array,tabularx}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\usepackage[most]{tcolorbox}
+\input{palette}
+
+% --- look ---------------------------------------------------------------------------------------------
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{frametitle}{fg=white,bg=cS!90!black}
+\setbeamercolor{alerted text}{fg=bad}
+\setbeamercolor{footline}{fg=mute}
+\setbeamercolor{itemize item}{fg=cS}
+\setbeamercolor{itemize subitem}{fg=cS}
+\setbeamercolor{enumerate item}{fg=cS}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{frame footer}{Ващенко Д. В. · Інформаційна система мобільного робота-кур’єра з голосовою взаємодією}
+\setbeamertemplate{itemize item}{\raisebox{0.25ex}{\tikz\fill[cS] (0,0) circle (0.7mm);}}
+\setbeamertemplate{itemize subitem}{\raisebox{0.3ex}{\tikz\draw[cS,line width=0.6pt] (0,0) -- (1.6mm,0);}}
+\usebeamercolor{normal text}
+\color{ink}
+\hyphenpenalty=2500
+
+\tikzset{
+  >={Stealth[length=2.2mm,width=1.6mm]},
+  box/.style={draw=ink!55, line width=0.6pt, rounded corners=1.2mm, align=center, fill=white, inner xsep=1.6mm,
+    inner ysep=1.4mm, font=\footnotesize, text=ink, minimum height=11mm},
+  acc/.style={box, draw=cS, fill=cS!12},
+  key/.style={box, draw=cS, fill=cS, text=white},
+  cloud/.style={box, dashed},
+  soft/.style={box, draw=rule, fill=paper},
+  line/.style={->, line width=0.7pt, draw=ink!75},
+  dline/.style={->, line width=0.7pt, draw=ink!75, dashed},
+  note/.style={font=\scriptsize, text=mute, align=center, inner sep=0.8mm},
+}
+% second line of a scheme node: smaller and lighter than the node's own text
+\newcommand{\sub}[1]{{\scriptsize\color{.!74}#1}}
+
+\newtcolorbox{card}[1][]{enhanced, colback=paper, colframe=paper, boxrule=0pt, arc=1.4mm,
+  left=2.6mm, right=2.6mm, top=1.8mm, bottom=1.8mm, boxsep=0pt, halign=flush left, #1}
+\newtcolorbox{acard}[1][]{enhanced, colback=cS!9, colframe=cS!9, boxrule=0pt, arc=1.4mm, borderline west={1.2mm}{0pt}{cS},
+  left=4mm, right=2.6mm, top=1.8mm, bottom=1.8mm, boxsep=0pt, halign=flush left, #1}
+
+\newcommand{\hl}[1]{{\color{cS}\bfseries #1}}
+\newcommand{\lbl}[1]{{\scriptsize\color{mute}#1\par}}
+% \metric{label}{before}{after}{note}
+\newcommand{\metric}[4]{%
+  \begin{card}
+    {\scriptsize\color{mute}#1\par}\vspace{0.5mm}
+    {\normalsize\color{mute}#2\,{\small→}\,}{\Large\bfseries\color{cS}#3}\par\vspace{0.3mm}
+    {\scriptsize\color{mute}#4\par}
+  \end{card}}
+\newcommand{\quoteuk}[1]{«#1»}
+\newcommand{\ok}{\tikz[baseline=-0.2ex]\draw[good,line width=1.1pt,line cap=round,line join=round] (0,0.5mm) -- (0.9mm,-0.5mm) -- (2.6mm,1.7mm);}
+\newcommand{\no}{\tikz[baseline=-0.2ex]\draw[bad,line width=1.1pt,line cap=round] (0,-0.4mm) -- (2mm,1.6mm) (0,1.6mm) -- (2mm,-0.4mm);}
+\newcommand{\topgap}{\vspace{2.5mm}}
+% Top-aligned columns: \begin{cols}\begin{col}{0.4} … \end{col}\hfill\begin{col}{0.56} … \end{col}\end{cols}.
+% (beamer's columns[T] misplaces a column that starts with a box.)
+\newenvironment{cols}{\par\noindent}{\par}
+\newenvironment{col}[1]{\begin{minipage}[t]{#1\textwidth}\vspace{0pt}\raggedright}{\end{minipage}}
+\tcbset{raster column skip=2.5mm, raster left skip=0pt, raster right skip=0pt, raster equal height=rows}
+
+\begin{document}
+
+% ======================================================================================================
+\begin{frame}[plain,c,noframenumbering]
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.61\textwidth}
+  {\scriptsize\color{mute} Національний технічний університет України\\
+  «Київський політехнічний інститут імені Ігоря Сікорського»\\
+  Факультет інформатики та обчислювальної техніки\\
+  Кафедра інформаційних систем та технологій\par}
+  \vspace{5mm}
+  {\footnotesize\bfseries\color{cS} МАГІСТЕРСЬКА ДИСЕРТАЦІЯ\par}
+  \vspace{2mm}
+  {\fontsize{17}{21.5}\selectfont\bfseries\raggedright Інформаційна система мобільного робота-кур’єра з~голосовою взаємодією та акустичним наведенням на мовця\par}
+  \vspace{3.5mm}
+  {\color{cRaw}\rule{24mm}{1.6pt}}\par
+  \vspace{4mm}
+  {\fontsize{8.6}{11.6}\selectfont
+  \begin{tabular}{@{}>{\color{mute}}l@{\hspace{3mm}}l@{}}
+    Виконав & Ващенко Дмитро Володимирович, група ІК-52мп\\
+    Керівник & Олійник Володимир Валентинович, к.т.н., доц.\\
+    Спеціальність & F6 Інформаційні системи і технології\\
+    Освітня програма & Інформаційне забезпечення робототехнічних систем
+  \end{tabular}\par}
+  \vspace{5mm}
+  {\scriptsize\color{mute} Київ – 2026\par}
+\end{column}
+\begin{column}{0.36\textwidth}
+  \begin{tikzpicture}
+    \clip[rounded corners=2.5mm] (0,0) rectangle (63mm,56.7mm);
+    \node[anchor=south west, inner sep=0] at (0,0) {\includegraphics[width=63mm]{screens/title.jpg}};
+  \end{tikzpicture}\par
+  \vspace{1.5mm}
+  {\scriptsize\color{mute} Експериментальний стенд у Gazebo: квартира, робот і людина\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Актуальність: голосове звернення замість екрана}
+\topgap
+\begin{cols}
+\begin{col}{0.40}
+  \begin{card}
+    \lbl{СЬОГОДНІ}
+    {\small Роботи-кур’єри в приміщеннях керуються з~екрана чи застосунку і~їздять лише між заздалегідь заданими точками.\par}
+  \end{card}
+  \vspace{2mm}
+  \begin{acard}
+    \lbl{ПРИРОДНІШЕ ДЛЯ ЛЮДИНИ}
+    {\small \quoteuk{Роботе, до мене}\\ \quoteuk{Відвези це на кухню}\\ \quoteuk{Знайди стіл і під’їдь до нього}\par}
+  \end{acard}
+  \vspace{2mm}
+  {\footnotesize\color{mute} Ціль такої команди часто не позначена на карті: це людина, що говорить, або предмет, який могли переставити.\par}
+\end{col}\hfill
+\begin{col}{0.56}
+  {\small\bfseries Готові засоби є, але їх просте поєднання не працює:\par}
+  \vspace{2mm}
+  {\small
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{cS}}l@{\hspace{2.5mm}}L@{}}
+    1 & мовна модель може повернути формально коректну, але \alert{небезпечну дію} – проігнорувати \quoteuk{не їдь};\\[1.6mm]
+    2 & акустика дає лише \alert{напрямок}: під’їзд до найближчої перешкоди веде до стільця чи стіни;\\[1.6mm]
+    3 & збережені координати предмета \alert{застарівають}, щойно його переставили;\\[1.6mm]
+    4 & навігаційний стек за деяких збоїв повідомляє про \alert{прибуття, якого не було}.
+  \end{tabularx}\par}
+  \vspace{3mm}
+  \begin{card}
+    {\small Потрібна система, що поєднує ці ланки в одному циклі, і~\hl{кількісний доказ}, що поєднання справді підвищує ефективність.\par}
+  \end{card}
+\end{col}
+\end{cols}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Мета та завдання роботи}
+\vspace{0.3mm}
+\begin{acard}
+  {\fontsize{9.6}{11.8}\selectfont \hl{Мета} – підвищення ефективності виконання кур’єрських завдань мобільним роботом у~приміщенні за рахунок інтеграції голосового керування на основі моделей перетворення мовлення на текст і~великих мовних моделей, акустичного наведення на мовця та візуального визначення цільових об’єктів.\par}
+\end{acard}
+\vspace{1.6mm}
+\begin{cols}
+\begin{col}{0.37}
+  {\footnotesize
+  \lbl{ОБ’ЄКТ ДОСЛІДЖЕННЯ}
+  Процес виконання кур’єрських завдань мобільним роботом у приміщенні.\par
+  \vspace{1.4mm}
+  \lbl{ПРЕДМЕТ ДОСЛІДЖЕННЯ}
+  Методи й програмні засоби перетворення голосових повідомлень на навігаційні завдання, акустичного наведення на мовця та визначення цільових об’єктів.\par
+  \vspace{1.4mm}
+  \lbl{КРИТЕРІЇ ЕФЕКТИВНОСТІ}
+  Успішність і час виконання, точність інтерпретації й положення цілі, оптимальність маршруту (SPL).\par}
+\end{col}\hfill
+\begin{col}{0.59}
+  {\footnotesize
+  \lbl{ЗАВДАННЯ}
+  \vspace{0.5mm}
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{cS}}l@{\hspace{2.5mm}}L@{}}
+    1 & Проаналізувати існуючі рішення голосового керування, акустичної локалізації, визначення цілей і навігації.\\[0.5mm]
+    2 & Розробити метод інтерпретації команд мовною моделлю зі структурованим виходом і валідатором.\\[0.5mm]
+    3 & Розробити метод пофразового акустичного наведення на мовця.\\[0.5mm]
+    4 & Розробити метод визначення цілі-предмета за RGB-D-даними.\\[0.5mm]
+    5 & Спроєктувати архітектуру, моделі даних і стани виконання.\\[0.5mm]
+    6 & Реалізувати програмні компоненти на ROS 2 і Gazebo.\\[0.5mm]
+    7 & Порівняти систему з базовим варіантом і еталоном.\\[0.5mm]
+    8 & Розробити стартап-проєкт.
+  \end{tabularx}\par}
+\end{col}
+\end{cols}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Архітектура: від фрази до руху}
+\topgap
+\centering
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \useasboundingbox (0,6.5) rectangle (176,-60.5);
+  % speech pipeline
+  \node[soft, minimum width=24mm] (user) at (12,0) {Користувач\\\sub{фраза голосом}};
+  \node[cloud, minimum width=30mm] (stt) at (50,0) {WhisperX\\\sub{мовлення → текст}};
+  \node[cloud, minimum width=37mm] (llm) at (93,0) {Мовна модель\\\sub{структурований вихід}};
+  \node[key, minimum width=34mm] (val) at (143,0) {Валідатор команд\\\sub{детерміновані правила}};
+  \draw[line] (user) -- node[note, above] {звук} (stt);
+  \draw[line] (stt) -- node[note, above] {текст} (llm);
+  \draw[line] (llm) -- node[note, above] {JSON} (val);
+  % grounding of the target
+  \draw[draw=rule, fill=paper, line width=0.6pt, rounded corners=1.6mm] (32,-14) rectangle (174,-39.5);
+  \node[note, anchor=west] at (33.5,-17.4) {ВИЗНАЧЕННЯ ЦІЛІ НА КАРТІ – МЕТОД ОБИРАЄТЬСЯ ЗА НАМІРОМ};
+  \node[acc, minimum width=42mm] (doa) at (57,-29) {\textbf{«до мене»}\\\sub{пеленг за фразу +}\\\sub{кластери ніг у сканах}};
+  \node[box, minimum width=38mm] (mem) at (103,-29) {\textbf{«на кухню»}\\\sub{пам’ять}\\\sub{іменованих місць}};
+  \node[acc, minimum width=42mm] (obj) at (149,-29) {\textbf{«знайди стіл»}\\\sub{YOLOX + глибина,}\\\sub{пам’ять об’єктів, пошук}};
+  \draw[line] (val.south) -- (143,-14);
+  \node[note, anchor=west, align=left] at (144.5,-9.7) {кадр команди:\\намір, місце, предмет};
+  % execution
+  \node[box, minimum width=34mm] (fb) at (17,-54) {Голосовий супровід\\\sub{Piper + вебпанель}};
+  \node[acc, minimum width=38mm] (mgr) at (59,-54) {Менеджер завдань\\\sub{монітор, ліміти, стани}};
+  \node[box, minimum width=30mm] (nav) at (100,-54) {Nav2 + SLAM\\\sub{карта, маршрут}};
+  \node[key, minimum width=22mm] (gate) at (131,-54) {Шлюз руху\\\sub{єдиний вихід}};
+  \node[soft, minimum width=32mm] (sim) at (160,-54) {Робот у Gazebo\\\sub{лідар, RGB-D, пеленг}};
+  \draw[line] (59,-39.5) -- (mgr.north);
+  \node[note, anchor=west] at (60.5,-44) {ціль на карті};
+  \draw[line] (mgr) -- (nav); \draw[line] (nav) -- (gate); \draw[line] (gate) -- (sim);
+  \draw[line] (mgr) -- (fb);
+  \draw[dline] (12,-48.5) -- (12,-5.5);
+  \node[note, anchor=west, align=left] at (13.5,-27) {відповідь\\голосом};
+  \draw[dline] (160,-48.5) -- (160,-39.5);
+  \node[note, anchor=east, align=right] at (158.5,-44) {скани, кадри, пеленг};
+\end{tikzpicture}
+
+\vspace{1.5mm}
+{\scriptsize\color{mute}
+\tikz[baseline=-0.6ex]\node[draw=cS, fill=cS!12, line width=0.6pt, rounded corners=0.6mm, minimum width=4mm, minimum height=2.4mm, inner sep=0pt] {};\ й\
+\tikz[baseline=-0.6ex]\node[draw=cS, fill=cS, line width=0.6pt, rounded corners=0.6mm, minimum width=4mm, minimum height=2.4mm, inner sep=0pt] {};\ – розроблено в роботі\quad
+\tikz[baseline=-0.6ex]\node[draw=ink!55, dashed, line width=0.6pt, rounded corners=0.6mm, minimum width=4mm, minimum height=2.4mm, inner sep=0pt] {};\ – хмарний сервіс\quad·\quad
+11 пакетів ROS 2 Jazzy · Gazebo Harmonic · Nav2 · slam\_toolbox · Docker\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Метод 1. Інтерпретація команд: мовна модель + валідатор}
+\vspace{0.6mm}
+\begin{cols}
+\begin{col}{0.46}
+  {\small
+  \begin{itemize}\setlength{\itemsep}{2mm}
+    \item \hl{Структурований вихід}: модель відповідає лише за строгою схемою з~14 намірів – вільного тексту немає.
+    \item \hl{Детермінований валідатор}, спільний для граматики й мовної моделі, пропускає тільки відомі наміри, навчені місця й класи предметів.
+    \item Дії, позначені як \hl{заперечені}, блокуються до руху.
+    \item Ключове слово \quoteuk{стоп} зупиняє робота в~обхід інтерпретації.
+  \end{itemize}}
+  \vspace{2mm}
+  {\footnotesize\color{mute} Семантику визначає модель, геометрію – окремі методи наведення: модель ніколи не видає координат.\par}
+\end{col}\hfill
+\begin{col}{0.50}
+  \begin{card}
+    \lbl{ВІЛЬНЕ ФОРМУЛЮВАННЯ}
+    {\small \quoteuk{Мені треба, щоб ти поїхав на кухню}\par}
+    \vspace{0.4mm}
+    {\footnotesize\ttfamily \{ "intent": "go\_to\_location", "location": "кухня",\\\phantom{\{ }"negated": false \}\par}
+    \vspace{0.4mm}
+    {\footnotesize\color{good}\bfseries \ok\ місце відоме → завдання прийнято\par}
+  \end{card}
+  \vspace{1.1mm}
+  \begin{card}
+    \lbl{ЗАПЕРЕЧЕННЯ}
+    {\small \quoteuk{Не їдь на кухню}\par}
+    \vspace{0.4mm}
+    {\footnotesize\ttfamily \{ "intent": "go\_to\_location", "location": "кухня",\\\phantom{\{ }"negated": true \}\par}
+    \vspace{0.4mm}
+    {\footnotesize\color{bad}\bfseries \no\ валідатор блокує рух → робот стоїть\par}
+  \end{card}
+  \vspace{1.1mm}
+  \begin{card}
+    \lbl{НЕВІДОМЕ МІСЦЕ}
+    {\small \quoteuk{Їдь у гараж}\quad{\footnotesize\color{warn}\bfseries → уточнення замість вигаданої цілі}\par}
+  \end{card}
+\end{col}
+\end{cols}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Метод 2. Пофразове акустичне наведення на мовця}
+\vspace{7mm}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.635\textwidth}
+\begin{tikzpicture}[x=1mm, y=1mm, every node/.append style={minimum width=33mm}]
+  \node[box] (a1) at (16.5,0) {Кадри пеленга\\\sub{15 Гц протягом фрази}};
+  \node[box] (a2) at (55.5,0) {Відбір кадрів\\\sub{мовлення, робот стоїть}};
+  \node[acc] (a3) at (94.5,0) {Колове середнє $\bar\theta$\\\sub{якість $R \ge 0{,}8$}};
+  \draw[line] (a1) -- (a2); \draw[line] (a2) -- (a3);
+  \node[box] (l1) at (16.5,-18) {Буфер сканів\\\sub{лідар, останні 10 с}};
+  \node[box] (l2) at (55.5,-18) {3–5 сканів фрази\\\sub{кластери ніг}};
+  \node[acc] (l3) at (94.5,-18) {Кандидати\\\sub{сектор $\bar\theta \pm 25°$,}\\\sub{вето карти}};
+  \draw[line] (l1) -- (l2); \draw[line] (l2) -- (l3); \draw[line] (a3) -- (l3);
+  \node[key] (d) at (94.5,-39) {Рішення\\\sub{з урахуванням}\\\sub{неоднозначності}};
+  \draw[line] (l3) -- (d);
+  \node[box, draw=good, line width=0.9pt] (g) at (55.5,-39) {\textcolor{good}{\textbf{Їду до людини}}\\\sub{один кандидат:}\\\sub{зупинка за 0,5–0,7 м}};
+  \node[box, draw=warn, line width=0.9pt] (u) at (16.5,-39) {\textcolor{warn}{\textbf{Перепитую}}\\\sub{або поетапний крок,}\\\sub{якщо неоднозначно}};
+  \draw[line] (d) -- (g);
+  \draw[line] (d.south) -- ++(0,-4) -| (u.south);
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.36\textwidth}
+  \centering
+  \begin{tikzpicture}[x=1mm, y=1mm]
+    \fill[cS!14] (0,0) -- (65:38) arc (65:115:38) -- cycle;
+    \draw[cS, line width=0.5pt, dashed] (0,0) -- (90:40);
+    \draw[cS!60, line width=0.4pt] (0,0) -- (65:38) (0,0) -- (115:38);
+    \fill[ink] (0,0) circle (2.2);
+    \node[note, anchor=north] at (0,-2.6) {робот · \textcolor{cS}{пеленг $\bar\theta \pm 25°$}};
+    \fill[good] (-2.2,27) circle (1.3) (2.2,27.5) circle (1.3);
+    \draw[good, line width=0.6pt] (0,27.2) circle (5);
+    \node[note, text=good, anchor=west, align=left] at (15,25) {людина:\\пара ніг у\\5 сканах із 5};
+    \fill[ink!45] (-24,19) rectangle ++(1.4,1.4) (-19,19) rectangle ++(1.4,1.4) (-24,24) rectangle ++(1.4,1.4) (-19,24) rectangle ++(1.4,1.4);
+    \node[note, anchor=north] at (-21,18) {стілець:\\не в секторі};
+    \fill[ink!55] (-8,40.5) rectangle (26,42);
+    \node[note, anchor=south] at (9,42) {стіна: вето карти};
+  \end{tikzpicture}
+\end{column}
+\end{columns}
+\vspace{5mm}
+{\footnotesize\color{mute} Базовий варіант B0: один кадр пеленга наприкінці фрази та найближчий відбиток лідара на промені в одному скані.\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Метод 3. Ціль-предмет за RGB-D-даними}
+\topgap
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.60\textwidth}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \node[box, minimum width=30mm] (c) at (15,0) {Кадр RGB-D\\\sub{480 × 270, 3 Гц}};
+  \node[acc, minimum width=30mm] (y) at (52.5,0) {YOLOX-S\\\sub{клас і рамка}};
+  \node[box, minimum width=30mm] (dp) at (90,0) {Глибина в рамці\\\sub{точки на карті}};
+  \draw[line] (c) -- (y); \draw[line] (y) -- (dp);
+  \node[acc, minimum width=30mm] (m) at (90,-17) {Пам’ять об’єктів\\\sub{контур, розмір}};
+  \node[box, minimum width=30mm] (q) at (52.5,-17) {Вибір екземпляра\\\sub{клас + місце з фрази}};
+  \node[key, minimum width=30mm] (g) at (15,-17) {Точка під’їзду\\\sub{0,35 м від краю}};
+  \draw[line] (dp) -- (m); \draw[line] (m) -- (q); \draw[line] (q) -- (g);
+  \node[box, dashed, minimum width=67.5mm] (s) at (71.25,-36) {Активний пошук\\\sub{огляд 4 × 90° на місці, далі навчені місця}};
+  \draw[dline] (q.south) -- node[note, left] {предмета немає} (52.5,-30.5);
+  \draw[dline] (90,-30.5) -- node[note, left] {нові кадри} (m.south);
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.37\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{screens/camera.jpg}\par
+  \vspace{1mm}
+  {\scriptsize\color{mute} Кадр камери робота з рамками детектора\par}
+\end{column}
+\end{columns}
+\vspace{3.5mm}
+{\small
+\begin{itemize}\setlength{\itemsep}{1.2mm}
+  \item Положення беруть з \hl{актуальних спостережень}: пам’ять підтверджує об’єкт і забуває його після трьох промахів.
+  \item Базові варіанти: V0 – заздалегідь навчена точка; V1 – напрямок рамки + промінь лідара.
+\end{itemize}}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Стани виконання завдання й моніторинг}
+\topgap
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.645\textwidth}
+\begin{tikzpicture}[x=1mm, y=1mm, st/.style={box, rounded corners=3mm, minimum width=22mm, minimum height=10mm}]
+  \node[st] (idle) at (11,0) {Бездіяльність};
+  \node[st] (loc) at (39,0) {Визначення\\цілі};
+  \node[st] (nav) at (67,0) {Навігація};
+  \node[st, draw=good, fill=good!12] (arr) at (99,0) {Прибув};
+  \node[st] (rec) at (67,17) {Відновлення};
+  \node[st, draw=warn, fill=warn!14, minimum width=26mm] (wait) at (39,-20) {Очікування\\користувача};
+  \node[st, draw=bad, fill=bad!10] (fail) at (99,-20) {Не виконано};
+  \node[st] (stop) at (39,-40) {Зупинка};
+  \node[st] (can) at (67,-40) {Скасовано};
+  \draw[line] (idle) -- (loc); \draw[line] (loc) -- (nav); \draw[line] (nav) -- (arr);
+  \node[note] at (87,8) {зупинку й позу\\підтверджено};
+  \draw[line] ([xshift=-3mm]nav.north) -- ([xshift=-3mm]rec.south);
+  \draw[line] ([xshift=3mm]rec.south) -- ([xshift=3mm]nav.north);
+  \draw[line] ([xshift=-4mm]loc.south) -- node[note, left] {неоднозначно} ([xshift=-4mm]wait.north);
+  \draw[line] ([xshift=4mm]wait.north) -- node[note, right] {нова фраза} ([xshift=4mm]loc.south);
+  \draw[line] (nav.south) |- (wait.east);
+  \node[note, anchor=west, align=left] at (68.5,-10) {немає просування,\\пробуксовка};
+  \draw[line] ([xshift=8mm]wait.south) -- ++(0,-4.5) -| (fail.south);
+  \node[note] at (76,-27.5) {30 с або ліміт фраз};
+  \node[note, anchor=east, align=right] (any) at (21,-40) {«стоп»\\з будь-якого\\активного стану};
+  \draw[line] (any) -- (stop); \draw[line] (stop) -- (can);
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.34\textwidth}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{1.8mm}
+    \item \hl{Єдиний власник} навігаційних цілей і єдиний видавець команд швидкості (шлюз руху).
+    \item \hl{Ліміти}: 60 с на спробу, 180 с на завдання, три фрази користувача.
+    \item \hl{Детектор пробуксовки}: розбіжність лідара й одометрії.
+    \item \quoteuk{Прибув} – лише після підтвердження зупинки й пози.
+    \item Кожна зміна стану \hl{озвучується} українською та дублюється на панелі.
+  \end{itemize}}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Реалізація: експериментальний стенд у симуляції}
+\topgap
+\begin{cols}
+\begin{col}{0.40}
+  \includegraphics[width=\linewidth]{screens/gazebo-wide.jpg}\par
+  \vspace{1mm}
+  {\scriptsize\color{mute} Gazebo Harmonic: квартира 6 × 5 м, робот із лідаром і RGB-D-камерою, людина й меблі (вигляд згори)\par}
+\end{col}\hfill
+\begin{col}{0.56}
+  \includegraphics[width=\linewidth]{screens/panel-top.png}\par
+  \vspace{1mm}
+  {\scriptsize\color{mute} Вебпанель: стан завдання, відповіді робота, керування\par}
+\end{col}
+\end{cols}
+\vspace{2.5mm}
+{\footnotesize \hl{11} пакетів ROS 2 Jazzy\enspace·\enspace \hl{262} модульні тестові функції\enspace·\enspace \hl{13} інтеграційних перевірок\enspace·\enspace запуск \hl{однією командою} в Docker\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{План порівняння: базовий варіант, розроблена система, еталон}
+\vspace{1mm}
+{\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{32mm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash\leavevmode\color{cS!85!black}}X >{\raggedright\arraybackslash}p{32mm}@{}}
+  \toprule
+  Ланка & \textcolor{mute}{\textbf{B0 – без покращень}} & \textbf{S* – розроблена система} & \textcolor{mute}{\textbf{Еталон}}\\
+  \midrule
+  Розуміння команди & фіксована граматика регулярних виразів & мовна модель зі структурованим виходом + валідатор & істинний намір\\
+  Команда «до мене» & один кадр пеленга, найближчий відбиток в одному скані & пеленг за фразу, кластери ніг із 3–5 сканів, уточнення & істинна поза людини\\
+  Ціль – предмет & заздалегідь навчена точка & RGB-D: детектор, глибина, пам’ять, пошук & істинна поза предмета\\
+  Моніторинг & стандартне дерево Nav2 & менеджер, монітор, детектор пробуксовки & –\\
+  \bottomrule
+\end{tabularx}}
+\vspace{2mm}
+\begin{tcbraster}[raster columns=5]
+\begin{card}\lbl{T1 «ДО МЕНЕ»}{\footnotesize 132 епізоди,\\44 пари\par}\end{card}
+\begin{card}\lbl{A2 ДРАБИНА}{\footnotesize 45 записаних\\фраз\par}\end{card}
+\begin{card}\lbl{T3 ПРЕДМЕТ}{\footnotesize 192 епізоди,\\48 пар\par}\end{card}
+\begin{card}\lbl{A4 ЗБОЇ}{\footnotesize 48 епізодів,\\24 пари\par}\end{card}
+\begin{card}\lbl{A1 КОМАНДИ}{\footnotesize 89 фраз\\× 4 входи\par}\end{card}
+\end{tcbraster}
+\vspace{1.5mm}
+{\scriptsize\color{mute} Парний дизайн: однакові сцени, старти й шум для всіх варіантів. Метрики: SR@1, SR@3, SPL, хибне «прибув». Статистика: інтервали Вілсона, тести Мак-Немара й Вілкоксона.\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Результати T1: робот під’їжджає до людини за командою «до мене»}
+\topgap
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.47\textwidth}
+  \begin{tcbraster}[raster columns=2, raster row skip=2mm]
+    \metric{Успіх із першої фрази}{43}{76 \%}{$p = 0{,}003$, 44 пари}
+    \metric{Оптимальність SPL}{0,38}{0,63}{$p < 0{,}001$}
+    \metric{Хибне «прибув», епізодів}{22}{1}{$p < 0{,}001$}
+    \metric{Фраз на епізод}{1,86}{1,36}{еталон: 1,02}
+  \end{tcbraster}
+  \vspace{3mm}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{1.2mm}
+    \item Ефект зростає з відстанню: на 2–3 м SPL 0,42–0,52 → 0,79–0,88.
+    \item Без блоків із навантаженням комп’ютера: SPL і хибне «прибув» стійкі, SR@1 – $p = 0{,}057$.
+  \end{itemize}}
+\end{column}
+\begin{column}{0.50\textwidth}
+  \centering
+  \includegraphics{build/fig/t1_paths.pdf}\par
+  \vspace{-0.5mm}
+  {\scriptsize\color{mute} Один блок серії: ті самі людина, старт і шум пеленга (істинні пози)\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Результати A2: внесок складових акустичного наведення}
+\vspace{1mm}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.62\textwidth}
+  \includegraphics{build/fig/a2_shares.pdf}
+\end{column}
+\begin{column}{0.36\textwidth}
+  \metric{Хибна ціль}{51}{0 \%}{із 23 хибних цілей B0: 18 стали правильними, 5 – уточненнями}
+  \vspace{1mm}
+  \metric{Правильна ціль}{49}{78 \%}{$p = 0{,}011$}
+  \vspace{1mm}
+  \metric{Похибка положення людини}{0,86}{0,07 м}{медіана на тих самих 35 фразах}
+\end{column}
+\end{columns}
+\vspace{1.2mm}
+{\footnotesize\color{mute} Офлайн-повтор 45 записаних фраз серії T1 за змодельованого шуму пеленга (σ = 10°). Ціна: у 22 \% фраз робот перепитує або робить поетапний крок замість поїздки.\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Результати A1: розуміння голосових команд}
+\vspace{1mm}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.62\textwidth}
+  \includegraphics[width=\linewidth]{build/fig/a1_inputs.pdf}
+\end{column}
+\begin{column}{0.36\textwidth}
+  \metric{Точність кадру команди, живий голос}{66}{99 \%}{89 записів одного мовця, $p < 10^{-8}$}
+  \vspace{1mm}
+  \metric{Перефразування}{26}{100 \%}{31 фраза}
+  \vspace{1mm}
+  \metric{Хибні рухи з 21 фрази}{3}{1}{без валідатора: 5–6, з них 4–5 на запереченнях}
+\end{column}
+\end{columns}
+\vspace{1.2mm}
+{\footnotesize\color{mute} Ціна: затримка хмарних сервісів ≈ 4,3 с. На транскриптах, де розпізнавання загубило частку «не», хибних рухів 6 проти 3 – головний ризик мовного конвеєра.\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Результати T3: пошук предмета й під’їзд до нього}
+\topgap
+\centering
+\includegraphics{build/fig/t3_by_scene.pdf}\par
+\vspace{2mm}
+\begin{tcbraster}[raster columns=3]
+  \metric{Переставлені предмети, пари}{0}{7 виграно}{жодної програної, $p = 0{,}016$}
+  \metric{Похибка центру предмета}{0,39}{0,11 м}{RGB + лідар → RGB-D, 1364 рамки}
+  \begin{card}
+    \lbl{МЕЖІ}
+    {\scriptsize На всьому наборі різниця з B0 незначуща: 69 → 77 \%, $p = 0{,}34$; час 19 → 42 с. Детектор не розрізняє стілець і крісло.\par}
+  \end{card}
+\end{tcbraster}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Результати A4: моніторинг виконання під збоями}
+\vspace{1mm}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.62\textwidth}
+  \includegraphics{build/fig/a4_times.pdf}
+\end{column}
+\begin{column}{0.36\textwidth}
+  \metric{Хибне «прибув», невидима перешкода}{6/6}{0/6}{$p = 0{,}031$}
+  \vspace{1mm}
+  \metric{Рішення передано людині}{ніколи}{2,3 с}{голосове повідомлення завершено через 8,2 с}
+  \vspace{1mm}
+  \metric{Постійна перешкода}{24,9}{5,2 с}{$p = 0{,}031$}
+\end{column}
+\end{columns}
+\vspace{1.2mm}
+{\footnotesize\color{mute} 48 епізодів: без збою, тимчасова, постійна й невидима для сенсорів перешкода у дверях кухні. Стандартний стек Nav2 за невидимої перешкоди буксує 5,7 м і заявляє про прибуття.\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Межі результатів і подальша робота}
+\topgap
+\begin{cols}
+\begin{col}{0.55}
+  {\small\bfseries За яких умов отримано результати\par}
+  \vspace{2mm}
+  {\small
+  \begin{itemize}\setlength{\itemsep}{1.8mm}
+    \item Лише \hl{симуляція}; пеленг модельований (σ = 10°), а~не мікрофонний масив.
+    \item Серії руху виконано з \hl{текстовою подачею} команд; мовний конвеєр оцінено окремо на записах одного мовця.
+    \item Карту SLAM будували зі скану, очищеного від людей і меблів за істинними позами.
+    \item У пошуку предметів різниця з базовим варіантом на всьому наборі \hl{статистично не значуща}.
+    \item Наскрізний тракт «голос → рух» перевірено функціональними прогонами, без статистичної серії.
+  \end{itemize}}
+\end{col}\hfill
+\begin{col}{0.42}
+  \begin{acard}
+    {\small\bfseries Подальша робота\par}
+    \vspace{1.5mm}
+    {\small
+    \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{cS}}l@{\hspace{2mm}}L@{}}
+      1 & Фізична платформа з мікрофонним масивом: реверберація, шум двигунів, кілька мовців.\\[1.2mm]
+      2 & Наскрізна парна серія з WhisperX і мовною моделлю в контурі.\\[1.2mm]
+      3 & Локальний детектор слова \quoteuk{стоп} – зупинка без мережі.\\[1.2mm]
+      4 & Фрази сторонніх людей і записи інших мовців.
+    \end{tabularx}\par}
+  \end{acard}
+  \vspace{2.5mm}
+  {\footnotesize\color{mute} Кожну умову можна зняти, не змінюючи протоколу, метрик і парного дизайну, – серія на реальній платформі буде прямо порівнянною.\par}
+\end{col}
+\end{cols}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Стартап-проєкт «Robot Listener SDK»}
+\topgap
+\begin{cols}
+\begin{col}{0.50}
+  \begin{acard}
+    {\small Голосовий модуль для сервісних роботів на ROS 2: розуміння вільних українських команд із детермінованою перевіркою, наведення на мовця, контроль виконання.\par}
+  \end{acard}
+  \vspace{3mm}
+  {\small
+  \begin{tabularx}{\linewidth}{@{}>{\leavevmode\color{mute}}p{27mm}L@{}}
+    Цільова група & інтегратори сервісних роботів в Україні; допоміжна – університети й дослідницькі лабораторії\\[1.5mm]
+    Стратегія & спеціалізація на основі диференціації, заняття конкурентної ніші\\[1.5mm]
+    Модель & відкрите ядро + підписка на робота + інтеграційні послуги
+  \end{tabularx}\par}
+\end{col}\hfill
+\begin{col}{0.46}
+  \begin{card}
+    \lbl{МЕЖІ ЦІНИ}
+    {\Large\bfseries\color{cS} 50–150 дол. США}\par
+    {\footnotesize\color{mute} на робота на місяць\par}
+  \end{card}
+  \vspace{3mm}
+  {\small
+  \lbl{КЛЮЧОВІ ПЕРЕВАГИ}
+  Вільні українські команди з перевіркою безпеки, під’їзд до людини без міток і застосунку, чесне повідомлення про невдачу.\par
+  \vspace{3mm}
+  \lbl{ГОЛОВНІ РИЗИКИ}
+  Залежність від хмарних сервісів; відсутність перевірки на реальних роботах.\par}
+\end{col}
+\end{cols}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Висновки}
+\topgap
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\color{cS}}l@{\hspace{2.5mm}}L@{}}
+  1 & \textbf{Удосконалено метод акустичного наведення на мовця}: пофразовий пеленг, ретроспективна асоціація кластерів ніг у кількох сканах і рішення з урахуванням неоднозначності. Частка хибних цілей \hl{51 \% → 0}, правильних – \hl{49 → 78 \%}.\\[1.4mm]
+  2 & \textbf{Набув подальшого розвитку метод інтерпретації голосових команд}: структурований вихід мовної моделі + детермінований валідатор. Точність розбору українських команд \hl{66 → 99 \%} без зростання хибних рухових команд на чистих транскриптах.\\[1.4mm]
+  3 & \textbf{Набув подальшого розвитку метод моніторингу виконання}: обмежене дерево поведінки, контроль просування, детектор пробуксовки. Хибні повідомлення про прибуття за невидимої перешкоди \hl{6 із 6 → 0 із 6}.\\[1.4mm]
+  4 & У сценарії «до мене» успіх із першої фрази зріс \hl{з 43 до 76 \%}, SPL – \hl{з 0,38 до 0,63}; у пошуку переставлених предметів RGB-D-метод виграв сім пар і не програв жодної.
+\end{tabularx}}
+\vspace{2.5mm}
+\begin{tcbraster}[raster columns=2]
+  \begin{card}
+    \lbl{ПРАКТИЧНЕ ЗНАЧЕННЯ}
+    {\footnotesize Комплект пакетів ROS 2 як голосовий модуль для сервісних роботів і відтворюваний стенд у Docker для порівняння методів.\par}
+  \end{card}
+  \begin{acard}
+    \lbl{ПІДСУМОК}
+    {\footnotesize Поставлені завдання виконано, мету досягнуто \textbf{в межах середовища моделювання}; наступний крок – фізична платформа.\par}
+  \end{acard}
+\end{tcbraster}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}{Демонстрація експерименту}
+\topgap
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+  \includegraphics[width=\linewidth]{screens/demo.jpg}\par
+  \vspace{1mm}
+  {\scriptsize\color{mute} Кадр із відео: стенд згори, діалог, стан завдання й камера робота з детектором\par}
+\end{column}
+\begin{column}{0.42\textwidth}
+  {\footnotesize
+  \lbl{ОДИН ЗАПУСК СТЕНДА, ШІСТЬ ФРАЗ}
+  \vspace{0.5mm}
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{cS}}l@{\hspace{2mm}}L@{}}
+    1 & \quoteuk{Запам’ятай: це вітальня} – пам’ять місць\\[0.9mm]
+    2 & \quoteuk{Роботе, під’їдь до мене} – під’їзд до мовця\\[0.9mm]
+    3 & \quoteuk{Знайди стіл на кухні} – пошук за RGB-D\\[0.9mm]
+    4 & \quoteuk{Повертайся у вітальню} … \quoteuk{Стоп}\\[0.9mm]
+    5 & \quoteuk{Не їдь на кухню} – заперечення, руху немає\\[0.9mm]
+    6 & \quoteuk{Їдь у гараж} – уточнення замість руху
+  \end{tabularx}\par}
+  \vspace{2.5mm}
+  \begin{acard}
+    {\footnotesize Відео, 1 хв 29 с:\par}
+    {\scriptsize\bfseries\color{cS} ІК-52мп\_ВащенкоДВ\_Демонстрація.mp4\par}
+  \end{acard}
+\end{column}
+\end{columns}
+\vspace{2.5mm}
+{\scriptsize\color{mute} Команди подано текстом через замінник аудіотракту, як у серіях руху; їх інтерпретує мовна модель із валідатором, відповіді робота синтезує Piper. З запуску нічого не вирізано: рух до цілі пришвидшено вдвічі, пошук і паузи – у п’ять разів.\par}
+\end{frame}
+
+% ======================================================================================================
+\begin{frame}[plain,c,noframenumbering]
+\centering
+{\fontsize{28}{32}\selectfont\bfseries\color{cS} Дякую за увагу!\par}
+\vspace{5mm}
+{\color{cRaw}\rule{24mm}{1.6pt}}\par
+\vspace{6mm}
+{\small Ващенко Дмитро Володимирович, група ІК-52мп\par}
+\vspace{2mm}
+{\footnotesize\color{mute} Інформаційна система мобільного робота-кур’єра з голосовою взаємодією\\та акустичним наведенням на мовця\par}
+\end{frame}
+
+\end{document}

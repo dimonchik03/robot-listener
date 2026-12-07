@@ -5,6 +5,7 @@ Run with the thesis venv:  ~/.venvs/thesis/bin/python docs/thesis/build_thesis.p
 Format of the content files: CONTENT-FORMAT.md. Department rules: ../practice-report/format-checklist.json.
 """
 import argparse
+import datetime
 import json
 import re
 from pathlib import Path
@@ -160,7 +161,8 @@ stats = json.loads(stats_file.read_text()) if stats_file.exists() else {}
 stats.update({
     'figures': str(sum(b['type'] == 'figure' for b in blocks)),
     'tables': str(sum(b['type'] == 'table' for b in blocks)),
-    'appendices': str(sum(b['type'] == 'appendix' for b in blocks)),
+    'appendices': str(sum(b['type'] == 'appendix' for b in blocks) + len(meta.get('drawings', []))),
+    'drawings': str(len(meta.get('drawings', []))),
     'references': str(len(order)),
 })
 
@@ -278,15 +280,10 @@ make_style('Thesis Body')
 h1 = make_style('Thesis Heading 1', align=WD_ALIGN_PARAGRAPH.CENTER, indent=False, bold=True)
 h1.paragraph_format.page_break_before = True
 h1.paragraph_format.keep_with_next = True
-h1.paragraph_format.space_after = Pt(21)
-h2 = make_style('Thesis Heading 2', align=WD_ALIGN_PARAGRAPH.LEFT, bold=True)
+h2 = make_style('Thesis Heading 2', align=WD_ALIGN_PARAGRAPH.LEFT, bold=False)
 h2.paragraph_format.keep_with_next = True
-h2.paragraph_format.space_before = Pt(21)
-h2.paragraph_format.space_after = Pt(21)
-h3 = make_style('Thesis Heading 3', align=WD_ALIGN_PARAGRAPH.LEFT, bold=True)
+h3 = make_style('Thesis Heading 3', align=WD_ALIGN_PARAGRAPH.LEFT, bold=False)
 h3.paragraph_format.keep_with_next = True
-h3.paragraph_format.space_before = Pt(21)
-h3.paragraph_format.space_after = Pt(21)
 for st, lvl in [(h1, 0), (h2, 1), (h3, 2)]:
     x = OxmlElement('w:outlineLvl')
     x.set(qn('w:val'), str(lvl))
@@ -306,14 +303,29 @@ make_style('Thesis Reference', align=WD_ALIGN_PARAGRAPH.JUSTIFY)
 make_style('Thesis Front', align=WD_ALIGN_PARAGRAPH.LEFT, indent=False, spacing=1.0)
 
 
-def para(text='', style='Thesis Body', align=None, bold=None, size=None, before=None, after=None, indent=None, keep=None):
-    p = d.add_paragraph(style=style)
-    if text:
-        r = p.add_run(text)
+SUP_CHARS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺'
+SUP_MAP = str.maketrans(SUP_CHARS, '0123456789−+')
+SUP_RE = re.compile('([' + SUP_CHARS + ']+)')
+
+
+def add_text(p, text, bold=None, size=None):
+    """Add text as runs; Unicode superscript digits (10⁻⁸) are set as real superscripts in the document font."""
+    for i, part in enumerate(SUP_RE.split(text)):
+        if not part:
+            continue
+        r = p.add_run(part.translate(SUP_MAP) if i % 2 else part)
+        if i % 2:
+            r.font.superscript = True
         if bold is not None:
             r.bold = bold
         if size:
             r.font.size = Pt(size)
+
+
+def para(text='', style='Thesis Body', align=None, bold=None, size=None, before=None, after=None, indent=None, keep=None):
+    p = d.add_paragraph(style=style)
+    if text:
+        add_text(p, text, bold, size)
     pf = p.paragraph_format
     if align is not None:
         pf.alignment = align
@@ -326,6 +338,24 @@ def para(text='', style='Thesis Body', align=None, bold=None, size=None, before=
     if keep is not None:
         pf.keep_with_next = keep
     return p
+
+
+_blank = None
+
+
+def blank(keep=False):
+    """One empty line of the main text (14 pt, 1.5 spacing). The standard allows no spacing before or after a
+    paragraph, and the department template separates headings, figures, formulas and tables with empty paragraphs.
+    Two empty lines never follow each other."""
+    global _blank
+    tail = next((e for e in reversed(d.element.body) if e.tag in (qn('w:p'), qn('w:tbl'))), None)
+    if _blank is not None and tail is _blank._p:
+        if keep:
+            _blank.paragraph_format.keep_with_next = True
+        return
+    _blank = d.add_paragraph(style='Thesis Body')
+    _blank.paragraph_format.first_line_indent = Mm(0)
+    _blank.paragraph_format.keep_with_next = keep
 
 
 def runs(p, parts):
@@ -402,7 +432,7 @@ left.paragraphs[0].style = F
 left.paragraphs[0].add_run('«На правах рукопису»')
 p = left.add_paragraph(style=F)
 p.add_run('УДК ' + meta['udc'])
-for i, line in enumerate(['До захисту допущено:', 'Завідувач кафедри', '________ ' + meta['head_of_department'],
+for i, line in enumerate(['ДО ЗАХИСТУ ДОПУЩЕНО:', 'Завідувач кафедри', '________ ' + meta['head_of_department'],
                           f'«___»_____________{meta["year"]} р.']):
     p = right.paragraphs[0] if i == 0 else right.add_paragraph(style=F)
     p.style = F
@@ -433,26 +463,67 @@ sup = meta['supervisor']
 signed('Керівник:', [sup['position'], sup['full_name']])
 rev = meta['reviewer']
 signed('Рецензент:', [rev['position'], rev['full_name']], after=12)
-t = d.add_table(rows=1, cols=2)
-no_borders(t)
-fixed_layout(t, [95, 80])
-cell = t.rows[0].cells[1]
-cell.paragraphs[0].style = F
-cell.paragraphs[0].add_run('Засвідчую, що у цій магістерській дисертації немає запозичень з праць інших авторів без відповідних посилань.')
-cell.paragraphs[0].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
-p = cell.add_paragraph(style=F)
-p.add_run('Студент _____________')
-para(f'Київ – {meta["year"]} року', F, C_, before=18)
+para(f'Київ — {meta["year"]} року', F, C_, before=96)
+
+# ---------------------------------------------------------------- declaration of academic integrity (2026 template)
+page_break()
+para('Декларація про дотримання академічної доброчесності', F, C_, True, after=16)
+for _t in [
+        f'Я, {st["full_name"]}, підтверджую, що магістерська дисертація на тему: «{TITLE}» виконана мною самостійно '
+        'з дотриманням принципів академічної доброчесності.',
+        'Під час підготовки дисертації всі використані джерела та запозичені матеріали належним чином зазначено. '
+        'Використання інструментів штучного інтелекту, якщо воно мало місце, не підміняло мого власного інтелектуального '
+        'внеску в постановку та виконання завдань, аналіз та інтерпретацію отриманих результатів і формулювання висновків.',
+        'Підтверджую, що під час виконання дисертації дотримувався Політики використання штучного інтелекту для академічної '
+        'діяльності в КПІ ім. Ігоря Сікорського та Положення про систему забезпечення академічної доброчесності в Національному '
+        'технічному університеті України «Київський політехнічний інститут імені Ігоря Сікорського».']:
+    para(_t, size=12)
+p = para('', align=C_, size=12, indent=False, before=10, after=4)
+for _txt, _sup in [('Характер використання інструментів штучного інтелекту', False), ('1', True),
+                   (' під час підготовки змісту або представлення результатів магістерської дисертації (за наявності):', False)]:
+    _r = p.add_run(_txt)
+    _r.italic = True
+    _r.font.size = Pt(12)
+    _r.font.superscript = _sup
+# The statement itself is the student's: meta.json keeps it (a visible placeholder until it is written).
+para(meta.get('ai_use', '[заповнює студент: характер використання інструментів штучного інтелекту]'), size=12)
+para('Усвідомлюю, що незазначення використання інструментів штучного інтелекту у випадках, коли таке використання вплинуло '
+     'на зміст або результати магістерської дисертації, може становити порушення академічної доброчесності. Підтверджую, що '
+     'критично перевірив результати, отримані з використанням інструментів штучного інтелекту, та несу відповідальність за зміст '
+     'магістерської дисертації незалежно від використаних під час її підготовки інструментів.', size=12, before=10)
+p = para('Дата: ______________', F, before=14, size=12)
+p.paragraph_format.tab_stops.add_tab_stop(Mm(110))
+p.add_run('\tПідпис: ______________').font.size = Pt(12)
+# the template's footnote on the kinds of use (python-docx has no footnotes: a rule and small text at the foot of the text)
+para('_______________________', F, before=10, size=10)
+for _head, _body in [
+        ('1 Характер використання ШІ:', ''),
+        ('Допоміжне', ' — використання, яке не передбачає створення змісту роботи: мовне та стилістичне редагування, перевірка '
+         'граматики, переклад, форматування, допомога з пошуковими запитами. Таке використання достатньо загалом задекларувати.'),
+        ('Змістовне', ' — використання ШІ як інструменту роботи зі змістом: узагальнення літератури, допомога в аналізі даних, '
+         'побудові графіків, написанні чи налагодженні коду, проведенні розрахунків, створенні схем тощо. У декларації коротко '
+         'зазначаються мета та характер такого використання.'),
+        ('Створення матеріалів', ' — використання ШІ для створення матеріалів, які безпосередньо увійшли до магістерської '
+         'дисертації: згенерований текст, програмний код, зображення, моделі, результати аналізу тощо. Таке використання додатково '
+         'зазначається у відповідній частині кваліфікаційної роботи (розділі, підписі до рисунка, примітці тощо).')]:
+    p = para('', F, WD_ALIGN_PARAGRAPH.JUSTIFY, size=10)
+    _r = p.add_run(_head)
+    _r.bold = bool(_body)
+    _r.font.size = Pt(10)
+    if _body:
+        p.add_run(_body).font.size = Pt(10)
+
 
 # ---------------------------------------------------------------- task (guide v1.3, Додаток 1)
 task = meta['task']
-page_break()
-para('Національний технічний університет України', F, C_, True, after=4)
+# The declaration fills its page, so the break sits on this paragraph: an empty paragraph carrying it
+# would not fit under the footnote and would leave a blank page.
+para('Національний технічний університет України', F, C_, True, after=4).paragraph_format.page_break_before = True
 para('«Київський політехнічний інститут імені Ігоря Сікорського»', F, C_, True, after=4)
 para(meta['faculty'], F, C_, True, after=4)
 para(meta['department'], F, C_, True, after=8)
-para('Рівень вищої освіти – другий (магістерський)', F, after=4)
-para(f'Спеціальність – {meta["speciality_code"]} «{meta["speciality"]}»', F, after=4)
+para('Рівень вищої освіти — другий (магістерський)', F, after=4)
+para(f'Спеціальність — {meta["speciality_code"]} «{meta["speciality"]}»', F, after=4)
 p = para(f'Освітньо-професійна програма «{meta["programme"]}»', F, after=12)
 p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 for i, line in enumerate(['ЗАТВЕРДЖУЮ', 'Завідувач кафедри', '_______ ' + meta['head_of_department'], f'«___»_____________{meta["year"]} р.']):
@@ -505,11 +576,13 @@ for label, name in [('Студент', st['signature_name']), ('Науковий
 for ab in meta['abstracts']:
     p = para(ab['heading'], 'Thesis Heading 1')
     p.paragraph_format.page_break_before = True
-    for text in ab['paragraphs']:
-        para(text)
-    # Keywords in capitals, one run of comma-separated terms: left-aligned so justification does not stretch the gaps.
+    blank(keep=True)
+    para(ab['paragraphs'][0])
+    # Key words in capitals right after the counts; left-aligned so justification does not stretch the gaps.
     p = para('', 'Thesis Body', align=WD_ALIGN_PARAGRAPH.LEFT)
-    p.add_run(ab['keywords'])
+    p.add_run(ab['keywords'].rstrip('.') + '.')
+    for text in ab['paragraphs'][1:]:
+        para(text)
 
 # ---------------------------------------------------------------- main section with page numbers
 sec = d.add_section(WD_SECTION_START.NEW_PAGE)
@@ -540,26 +613,33 @@ d.sections[0].header.is_linked_to_previous = False
 # Static table of contents with measured page numbers (two-pass: build → render → audit --update-map → build).
 toc_items = [b for b in blocks if b['type'] in ('h1', 'h2', 'appendix')]
 _refs_entry = {'type': 'h1', 'text': 'ПЕРЕЛІК ВИКОРИСТАНИХ ДЖЕРЕЛ'}
+ABBR_HEADING = 'ПЕРЕЛІК СКОРОЧЕНЬ ТА УМОВНИХ ПОЗНАЧЕНЬ'
 _first_app = next((i for i, b in enumerate(toc_items) if b['type'] == 'appendix'), len(toc_items))
 toc_items.insert(_first_app, _refs_entry)
+toc_items.insert(0, {'type': 'h1', 'text': ABBR_HEADING})
+toc_items += [{'type': 'drawing', 'letter': a, 'title': t, 'sheet': i + 1} for i, (a, t) in enumerate(meta.get('drawings', []))]
 page_map_file = W / 'page-map.json'
 page_map = json.loads(page_map_file.read_text()) if page_map_file.exists() else {}
 
 
 def toc_text(b):
-    if b['type'] == 'appendix':
+    if b['type'] in ('appendix', 'drawing'):
         return f'ДОДАТОК {b["letter"]} {b["title"]}'
     return b['text']
 
 
 p = para('ЗМІСТ', 'Thesis Heading 1')
 p.paragraph_format.page_break_before = False
+blank(keep=True)
 for idx, b in enumerate(toc_items):
     p = para('', 'Thesis TOC')
     pf = p.paragraph_format
-    pf.left_indent = Mm(7 if b['type'] == 'h2' else 0)
+    pf.left_indent = Mm(0)
     pf.right_indent = Mm(10)
     pf.tab_stops.add_tab_stop(Mm(175), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
+    if b['type'] == 'drawing':
+        p.add_run(toc_text(b) + '\t' + str(int(stats.get('pages_total', 0)) + b['sheet']))
+        continue
     link = OxmlElement('w:hyperlink')
     link.set(qn('w:anchor'), f'heading_{idx}')
     rr = OxmlElement('w:r')
@@ -571,26 +651,7 @@ for idx, b in enumerate(toc_items):
     p._p.append(link)
     p.add_run('\t' + str(page_map.get(toc_text(b), '00')))
 
-# Abbreviations list (two columns, alphabetical).
-abbr = meta['abbreviations']
-para('ПЕРЕЛІК УМОВНИХ ПОЗНАЧЕНЬ, СИМВОЛІВ, СКОРОЧЕНЬ І ТЕРМІНІВ', 'Thesis Heading 1')
-t = d.add_table(rows=0, cols=2)
-no_borders(t)
-for short, full in abbr:
-    cells = t.add_row().cells
-    for c, txt in zip(cells, [short, '– ' + full]):
-        cp = c.paragraphs[0]
-        cp.style = 'Thesis Body'
-        cp.paragraph_format.first_line_indent = Mm(0)
-        cp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        cp.add_run(txt)
-fixed_layout(t, [38, 137])
-
-# ---------------------------------------------------------------- body
 hid = 0
-last = None
-layout_file = W / 'layout.json'
-layout = json.loads(layout_file.read_text()) if layout_file.exists() else {}
 
 
 def bookmark(p):
@@ -605,9 +666,23 @@ def bookmark(p):
     hid += 1
 
 
+# Abbreviations list (two columns, alphabetical).
+abbr = meta['abbreviations']
+bookmark(para(ABBR_HEADING, 'Thesis Heading 1'))
+blank(keep=True)
+for short, full in abbr:
+    para(f'{short} — {full}')
+
+# ---------------------------------------------------------------- body
+last = None
+layout_file = W / 'layout.json'
+layout = json.loads(layout_file.read_text()) if layout_file.exists() else {}
+
+
 def references_list():
     p = para('ПЕРЕЛІК ВИКОРИСТАНИХ ДЖЕРЕЛ', 'Thesis Heading 1')
     bookmark(p)
+    blank(keep=True)
     for i, key in enumerate(order, 1):
         p = para(f'{i}. {refs[key]}', 'Thesis Reference')
         p.paragraph_format.keep_together = True
@@ -617,17 +692,24 @@ refs_done = False
 VOWELS = set('аеєиіїоуюяАЕЄИІЇОУЮЯ')
 
 
-def soft_hyphenate(text, min_len=11):
-    """Insert one soft hyphen (U+00AD) into long Cyrillic words of table cells, at a vowel-consonant-vowel
-    boundary near the middle, so a narrow cell breaks the word with a hyphen instead of cutting it anywhere."""
+def soft_hyphenate(text, min_len=8):
+    """Insert soft hyphens (U+00AD) into long Cyrillic words of table cells so that a narrow cell breaks the word
+    with a hyphen instead of cutting it anywhere. Break points: before a single consonant between vowels (ро-бота)
+    and between two consonants that stand between vowels (вис-новки); at least three letters stay on either side."""
     def fix(m):
         w = m.group(0)
-        cuts = [i for i in range(3, len(w) - 3)
-                if w[i - 1] in VOWELS and w[i] not in VOWELS and w[i + 1] in VOWELS]
-        if not cuts:
-            return w
-        i = min(cuts, key=lambda k: abs(k - len(w) / 2))
-        return w[:i] + '­' + w[i:]
+        out = []
+        for i in range(3, len(w) - 2):
+            a, b = w[i - 1], w[i]
+            if b in 'ьЬ’' or a == '’' or (a in 'дД' and b in 'жзЖЗ'):
+                continue
+            vcv = a in VOWELS and b not in VOWELS and w[i + 1] in VOWELS
+            vccv = i >= 2 and w[i - 2] in VOWELS and a not in VOWELS and b not in VOWELS and w[i + 1] in VOWELS
+            if vcv or vccv:
+                out.append(i)
+        for i in reversed(out):
+            w = w[:i] + '\u00ad' + w[i:]
+        return w
     return re.sub(r'[А-Яа-яІіЇїЄєҐґ’]{%d,}' % min_len, fix, text)
 
 
@@ -638,40 +720,71 @@ for _n in ('Thesis Code',):
     d.styles[_n].font.element.rPr.rFonts.set(qn('w:eastAsia'), 'Courier New')
     d.styles[_n].font.element.rPr.rFonts.set(qn('w:cs'), 'Courier New')
 
+HEADINGS = ('h1', 'h2', 'h3')
+# First lines of the pages that began with an empty line in the previous render (measured by audit_thesis.py):
+# the block that starts with such a line gets no empty line above it.
+_tops_file = W / 'page-tops.json'
+PAGE_TOPS = set(json.loads(_tops_file.read_text())) if _tops_file.exists() else set()
+
+
+def opens_page(b):
+    if b is None or not PAGE_TOPS:
+        return False
+    if b['type'] in ('h2', 'h3', 'p'):
+        text = b['text']
+    elif b['type'] == 'table':
+        text = f'Таблиця {b["_num"]} – {b["caption"]}'
+    elif b['type'] == 'figure':
+        text = f'Рисунок {b["_num"]} – {b["caption"]}'
+    else:
+        return False
+    text = re.sub(r'\s+', '', text)
+    return any(text.startswith(k) for k in PAGE_TOPS)
+
+
 for bi, b in enumerate(blocks):
     t = b['type']
+    nxt = blocks[bi + 1] if bi + 1 < len(blocks) else None
+    # nothing follows on the page (a new chapter, an appendix, the end, a heading that opens the next page):
+    # no trailing empty line that could open a blank page or stand first on a page
+    closes = nxt is None or nxt['type'] in ('h1', 'appendix') or opens_page(nxt)
     if t == 'appendix' and not refs_done:
         references_list()
         refs_done = True
     if t in ('h1', 'h2', 'h3'):
         style = {'h1': 'Thesis Heading 1', 'h2': 'Thesis Heading 2', 'h3': 'Thesis Heading 3'}[t]
+        # one empty line between a heading and the text on either side, none between two headings
+        if t != 'h1' and not (last is not None and last['type'] in HEADINGS) and not opens_page(b):
+            blank()
         p = para(b['text'], style)
-        if last is not None and last['type'] in ('h1', 'h2', 'h3') and t != 'h1':
-            d.paragraphs[-2].paragraph_format.space_after = Pt(0)
-            p.paragraph_format.space_before = Pt(0)
         if t in ('h1', 'h2'):
             bookmark(p)
+        if not (nxt is not None and nxt['type'] in ('h2', 'h3')):
+            blank(keep=True)
     elif t == 'appendix':
         p = para(f'ДОДАТОК {b["letter"]}', 'Thesis Heading 1')
-        p.paragraph_format.space_after = Pt(0)
         bookmark(p)
         para(f'({b["category"]})', 'Thesis Caption', keep=True)
-        para(b['title'], 'Thesis Caption', bold=True, after=21, keep=True)
+        para(b['title'], 'Thesis Caption', keep=True)
+        blank(keep=True)
     elif t == 'p':
         p = para(b['text'])
     elif t == 'note':
-        p = para('Примітка – ' + b['text'])
+        p = para('Примітка. ' + b['text'][:1].upper() + b['text'][1:])
     elif t == 'code':
+        blank()
         for li, line in enumerate(b['text'].split('\n')):
-            p = para(line if line else ' ', 'Thesis Code', before=10 if li == 0 else None)
+            p = para(line if line else ' ', 'Thesis Code')
             p.paragraph_format.keep_together = True
+        if not closes:
+            blank()
     elif t == 'list':
         for i, item in enumerate(b['items']):
             p = para('– ' + item)
             p.paragraph_format.keep_with_next = False
     elif t == 'table':
-        cell_style = {12: 'Thesis Table Small', 10: 'Thesis Table Tiny'}.get(b.get('font'), 'Thesis Table')
-        p = para(f'Таблиця {b["_num"]} – {b["caption"]}', align=WD_ALIGN_PARAGRAPH.LEFT, before=21, keep=True)
+        cell_style = 'Thesis Table Small'  # the 2026 template: the same size in every table, 12 pt
+        p = para(f'Таблиця {b["_num"]} – {b["caption"]}', align=WD_ALIGN_PARAGRAPH.LEFT, keep=True)
         ncol = len(b['headers'])
         widths = b.get('widths') or [175 / ncol] * ncol
         assert len(widths) == ncol and sum(widths) <= 175.5, (b['caption'], widths)
@@ -692,30 +805,47 @@ for bi, b in enumerate(blocks):
                 for li, line in enumerate(lines):
                     cp = c.paragraphs[0] if li == 0 else c.add_paragraph()
                     cp.style = cell_style
-                    run = cp.add_run(soft_hyphenate(line))
-                    run.bold = ri == 0
+                    add_text(cp, soft_hyphenate(line))  # the template sets table headings in regular type
                     if ri == 0:
                         cp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    # Short tables never split; 'keep' does the same for a longer one.
-                    cp.paragraph_format.keep_with_next = ri == 0 or len(rows) <= 6 or bool(b.get('keep'))
+                    # Short tables never split unless 'split' is set; 'keep' holds a longer one together.
+                    cp.paragraph_format.keep_with_next = (ri == 0 or (len(rows) <= 6 and not b.get('split'))
+                                                        or bool(b.get('keep'))
+                                                        or (ri == len(rows) - 1 and bool(b.get('note'))))
         fixed_layout(tb, widths)
         if b.get('note'):
-            para('Примітка – ' + b['note'], before=6)
-        p = para('', after=0)
-        p.paragraph_format.line_spacing = 1
-        p.add_run().font.size = Pt(6)
+            # The note stands at the end of the table above its closing line: one cell across all columns.
+            row = tb.add_row()
+            cell = row.cells[0].merge(row.cells[-1])
+            for extra in cell.paragraphs[1:]:
+                extra._p.getparent().remove(extra._p)
+            cp = cell.paragraphs[0]
+            for r_ in list(cp.runs):
+                r_._r.getparent().remove(r_._r)
+            cp.style = cell_style
+            cp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            cp.paragraph_format.first_line_indent = Mm(12.5)
+            cp.paragraph_format.keep_with_next = False
+            add_text(cp, 'Примітка. ' + b['note'][:1].upper() + b['note'][1:])
+        if not closes:
+            blank()
     elif t == 'figure':
         path = R / 'figures' / f'{b["key"]}.png'
         assert path.exists(), path
-        p = para('', 'Thesis Caption', before=21, keep=True)
+        if not opens_page(b):
+            blank()
+        p = para('', 'Thesis Caption', keep=True)
         natural = FIG_SIZES.get(b['key'], {}).get('width_mm', 165)
         pic = p.add_run().add_picture(str(path), width=Mm(b.get('width_mm') or min(natural, 168)))
         pic._inline.docPr.set('descr', b['caption'])
         pic._inline.docPr.set('name', b['key'])
-        p = para(f'Рисунок {b["_num"]} – {b["caption"]}', 'Thesis Caption', after=21)
+        p = para(f'Рисунок {b["_num"]} – {b["caption"]}', 'Thesis Caption')
         p.paragraph_format.keep_together = True
+        if not closes:
+            blank()
     elif t == 'formula':
-        p = para('', before=21, after=21 if not b['explanation'] else 6, indent=0, keep=bool(b['explanation']))
+        blank()
+        p = para('', indent=0, keep=bool(b['explanation']))
         pf = p.paragraph_format
         pf.tab_stops.add_tab_stop(Mm(87.5), WD_TAB_ALIGNMENT.CENTER)
         pf.tab_stops.add_tab_stop(Mm(175), WD_TAB_ALIGNMENT.RIGHT)
@@ -725,6 +855,11 @@ for bi, b in enumerate(blocks):
             p.add_run('\t(' + b['_num'] + ')')
         else:
             p.add_run('\t' + b['expression'] + '\t(' + b['_num'] + ')')
+        # an empty line under the formula too: before the explanation, or before the text when there is none
+        if b['explanation']:
+            blank(keep=True)
+        elif not closes:
+            blank()
         for j, expl in enumerate(b['explanation']):
             text = ('де ' if j == 0 and not expl.startswith('де ') else '') + expl
             p = para('', indent=12.5 if j == 0 else 0, keep=j < len(b['explanation']) - 1)
@@ -751,6 +886,9 @@ cp.author = st['full_name']
 cp.title = 'Магістерська дисертація'
 cp.subject = TITLE
 cp.last_modified_by = st['short_name']
+# python-docx's template carries its own description and a 2013 timestamp
+cp.comments = ''
+cp.created = cp.modified = datetime.datetime.now().replace(microsecond=0)
 OUT.parent.mkdir(exist_ok=True)
 d.save(OUT)
 
@@ -764,7 +902,7 @@ manifest = {
     'figures': sum(b['type'] == 'figure' for b in blocks),
     'formulas': sum(b['type'] == 'formula' for b in blocks),
     'references': len(order),
-    'toc': [toc_text(b) for b in toc_items],
+    'toc': [toc_text(b) for b in toc_items if b['type'] != 'drawing'],
 }
 (W / 'build-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 print(json.dumps({k: v for k, v in manifest.items() if k != 'toc'}, ensure_ascii=False))

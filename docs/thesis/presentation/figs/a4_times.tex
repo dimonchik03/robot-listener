@@ -1,0 +1,30 @@
+% Slide figure: A4 monitoring, median time to hand the decision to the user ("never" drawn at the 240 s cap).
+% Numbers as in latex/a4_handover.tex (a4_full1/report.md).
+\input{preamble}
+\input{slidefig}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[xbar, scale only axis, width=72mm, height=42mm, bar width=4.8mm, xmin=0, xmax=250,
+  enlarge y limits=0.25, y dir=reverse, ytick={1,2,3}, ytick style={draw=none},
+  yticklabels={{Тимчасова\\перешкода},{Постійна\\перешкода},{Невидима\\перешкода}}, yticklabel style={align=right},
+  xtick={0,60,120,180,240}, xlabel={час до передачі рішення людині, с (медіана)},
+  axis x line*=bottom, axis y line*=left, legend columns=2,
+  legend style={at={(0.4,-0.3)}, anchor=north, /tikz/every even column/.append style={column sep=9pt}}]
+\addplot[sB0] coordinates {(240,1) (24.9,2) (240,3)};
+\addplot[sS] coordinates {(4.7,1) (5.2,2) (2.3,3)};
+\legend{M0: стандартний Nav2, M1: менеджер і монітор}
+\coordinate (m01) at (axis cs:0,1);
+\coordinate (m02) at (axis cs:24.9,2);
+\coordinate (m03) at (axis cs:0,3);
+\coordinate (m11) at (axis cs:4.7,1);
+\coordinate (m12) at (axis cs:5.2,2);
+\coordinate (m13) at (axis cs:2.3,3);
+\end{axis}
+\node[font=\smallfont, anchor=west, inner sep=1.2mm] at ([yshift=-2.75mm]m01) {ніколи: перечекав перешкоду й доїхав сам};
+\node[font=\smallfont, anchor=west, inner sep=1.2mm] at ([yshift=-2.75mm]m02) {24,9 с};
+\node[font=\smallfont, anchor=west, inner sep=1.2mm] at ([yshift=-2.75mm]m03) {ніколи: хибне «прибув», буксує 5,7 м};
+\node[font=\smallfont\bfseries, text=cS, anchor=west, inner sep=1.2mm] at ([yshift=2.75mm]m11) {4,7 с};
+\node[font=\smallfont\bfseries, text=cS, anchor=west, inner sep=1.2mm] at ([yshift=2.75mm]m12) {5,2 с};
+\node[font=\smallfont\bfseries, text=cS, anchor=west, inner sep=1.2mm] at ([yshift=2.75mm]m13) {2,3 с};
+\end{tikzpicture}
+\end{document}

@@ -9,18 +9,24 @@
 \scenewalls
 \scenefurniture
 \scenelabels
+% The oracle path coincides with S*: a wide grey band under the S* line keeps both visible.
+\addplot[line width=3.4pt, gray!55] table {data/t1_ORACLE.csv};
+\addlegendentry{еталон}
 \addplot[line width=1.1pt, dashed] table {data/t1_B0.csv};
-\addplot[line width=1.8pt] table {data/t1_S.csv};
-\addplot[line width=0.9pt, gray, dash dot] table {data/t1_ORACLE.csv};
-\legend{{B0: три фрази, хибне «прибув»}, {S*: успіх з першої фрази}, {еталон}}
+\addlegendentry{B0: три фрази, хибне «прибув»}
+\addplot[line width=1.4pt] table {data/t1_S.csv};
+\addlegendentry{S*: успіх з першої фрази}
 \draw[densely dotted, line width=0.6pt] (\personx,\persony) circle (0.3);
 \draw[densely dotted, line width=0.6pt] (\personx,\persony) circle (0.9);
 \fill (\personx,\persony) circle (0.07);
-\node[font=\smallfont, fill=white, inner sep=1pt] at (\personx,\persony+1.05) {людина та зона успіху 0,3–0,9 м};
+\node[font=\smallfont, fill=white, inner sep=1pt] at (\personx-0.72,\persony+1.34) {людина та зона успіху 0,3–0,9 м};
+\node[font=\smallfont, anchor=west] at (0.50,-0.52) {перешкода};
 \draw[line width=0.8pt, fill=white] (\startx,\starty) circle (0.12);
 \node[font=\smallfont, anchor=north] at (\startx,\starty-0.14) {старт};
 \addplot[only marks, mark=square*, mark size=2.4pt] coordinates {(\endbx,\endby)};
+\addlegendentry{кінцева позиція B0}
 \addplot[only marks, mark=*, mark size=2.4pt] coordinates {(\endsx,\endsy)};
+\addlegendentry{кінцева позиція S*}
 \end{axis}
 \end{tikzpicture}
 \end{document}

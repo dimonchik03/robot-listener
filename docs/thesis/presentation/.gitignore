@@ -1,0 +1,3 @@
+# LaTeX build output of the slides and the overlays of the demo video
+build/
+__pycache__/

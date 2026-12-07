@@ -328,3 +328,47 @@ def test_motion_and_user_wait_counters_use_separate_clocks_and_reset_per_task():
     m.tick()
     assert m.state == 'STOPPING' and m.reason == 'simulation_reset'
     assert m.motion_elapsed == .5
+
+
+class Request:
+    def __init__(self, kind, target=''):
+        self.kind, self.target = kind, target
+
+
+def waiting_after_missed_arrival(m, c, payload='phrase'):
+    assert m.begin_intent(payload)
+    assert m.target(m.task_id, m.attempt_id, 'pose')
+    serial = m.nav_serial
+    m.goal_response(serial, True)
+    m.arm_response(serial, True)
+    m.result(serial, True)
+    m.verify_arrival(False, 'distance=0.9')
+    stationary(m, c)
+    assert m.state == 'WAITING_USER'
+
+
+def test_repeated_phrase_while_waiting_continues_the_task():
+    m, c = setup()
+    waiting_after_missed_arrival(m, c)
+    task = m.task_id
+    assert m.begin_intent('phrase')
+    assert m.task_id == task
+    assert m.utterances == 2
+
+
+def test_other_request_while_waiting_starts_a_new_task():
+    m, c = setup()
+    waiting_after_missed_arrival(m, c)
+    task = m.task_id
+    m.utterances = 3  # the call for the robot has used up its phrases
+    assert m.begin_intent(Request('go_to_location', 'кухня'))
+    assert m.task_id != task
+    assert (m.state, m.utterances, m.attempt_id) == ('LOCATING', 1, 1)
+
+
+def test_named_target_change_while_waiting_starts_a_new_task():
+    m, c = setup()
+    waiting_after_missed_arrival(m, c, Request('go_to_location', 'кухня'))
+    task = m.task_id
+    assert m.begin_intent(Request('go_to_location', 'балкон'))
+    assert m.task_id != task

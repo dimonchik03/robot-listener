@@ -1,0 +1,50 @@
+% UML use-case diagram of the system: who uses it and for what (voice commands, the panel, the cloud services).
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm,
+  uc/.style={ellipse, draw, line width=0.6pt, align=center, text width=37mm, inner sep=1.2pt, minimum height=12mm,
+    font=\smallfont, fill=white, nohyph},
+  actor/.pic={\draw[line width=0.7pt] (0,0.55) circle (0.17);
+    \draw[line width=0.7pt] (0,0.38) -- (0,-0.08) (-0.3,0.2) -- (0.3,0.2) (0,-0.08) -- (-0.24,-0.5) (0,-0.08) -- (0.24,-0.5);},
+  alabel/.style={font=\smallfont, align=center, nohyph},
+  rel/.style={dashed, line width=0.5pt, -{Stealth[length=2.2mm,width=1.6mm]}},
+  rlab/.style={font=\fontsize{8.5}{10}\selectfont, fill=white, inner sep=1pt}]
+% system boundary
+\draw[line width=0.7pt] (3.15,-11.6) rectangle (14.7,3.0);
+\node[font=\figfont] at (9.05,2.6) {Інформаційна система робота-кур’єра};
+% use cases of the user
+\node[uc, font=\smallfont\itshape] (P) at (6.3,0.6) {Подати голосову команду};
+\node[uc] (U1) at (6.3,-1.5) {Покликати робота до~себе};
+\node[uc] (U2) at (6.3,-3.0) {Відправити робота до~іменованого місця};
+\node[uc] (U3) at (6.3,-4.5) {Знайти предмет і~під’їхати до нього};
+\node[uc] (U4) at (6.3,-6.0) {Запам’ятати або забути місце};
+\node[uc] (U5) at (6.3,-7.5) {Запитати стан, зупинити або скасувати завдання};
+\node[uc] (U6) at (6.3,-9.3) {Зупинити робота кнопкою на панелі};
+\node[uc] (U7) at (6.3,-10.7) {Переглянути стан завдання й повідомлення};
+% supporting use cases
+\node[uc] (I1) at (12.3,1.45) {Розпізнати мовлення, інтерпретувати й~перевірити команду};
+\node[uc] (I3) at (12.3,-0.1) {Отримати голосове повідомлення про результат або збій};
+\node[uc] (E1) at (12.3,-1.75) {Уточнити ціль або повторити фразу};
+\node[uc] (I4) at (12.3,-4.5) {Контролювати виконання й~передати рішення людині за збою};
+% generalisation: every concrete voice command is a voice command (the bus runs on the left)
+\foreach \u in {U1,U2,U3,U4,U5} \draw[line width=0.6pt] (\u.west) -- (3.7,0 |- \u.west);
+\draw[line width=0.6pt] (3.7,0 |- U5.west) -- (3.7,0 |- P.west);
+\draw[line width=0.6pt, -{Triangle[open,length=2.8mm,width=2.8mm]}] (3.7,0 |- P.west) -- (P.west);
+% include / extend
+\draw[rel] (P.14) -- node[rlab, pos=0.5] {«include»} (I1.west);
+\draw[rel] (P.-10) -- node[rlab, pos=0.5] {«include»} (I3.west);
+\draw[rel] (E1.west) -- node[rlab, pos=0.45] {«extend»} (U1.east);
+\draw[rel] (U1.-25) -- node[rlab, pos=0.28] {«include»} (I4.160);
+\draw[rel] (U2.east) -- node[rlab, pos=0.66] {«include»} (I4.west);
+\draw[rel] (U3.east) -- node[rlab, pos=0.5] {«include»} (I4.200);
+% actors
+\pic at (1.3,0.75) {actor}; \node[alabel] at (1.3,-0.1) {Користувач};
+\pic at (1.3,-9.8) {actor}; \node[alabel] at (1.3,-10.85) {Оператор\\панелі};
+\pic at (16.7,2.3) {actor}; \node[alabel] at (16.7,1.25) {Сервіс\\розпізнавання\\мовлення};
+\pic at (16.7,-1.2) {actor}; \node[alabel] at (16.7,-2.05) {Велика мовна\\модель};
+\draw[line width=0.5pt] (1.72,0.9) -- (3.15,0.9) -- (P.165);
+\foreach \u in {U6,U7} \draw[line width=0.5pt] (1.72,-9.8) -- (\u.west);
+\draw[line width=0.5pt] (I1.10) -- (16.25,2.3);
+\draw[line width=0.5pt] (I1.-10) -- (16.25,-1.1);
+\end{tikzpicture}
+\end{document}

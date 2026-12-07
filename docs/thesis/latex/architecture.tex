@@ -17,7 +17,7 @@
 \node[n] (nav) at (8,1.6) {Nav2 (NavFn, RPP)\\+ slam\_toolbox};
 \node[n] (gate) at (12,1.6) {motion\_gate:\\єдиний видавець\\команд швидкості};
 \node[blk, fill=gray!7, text width=152mm, minimum height=12mm, font=\smallfont] (sim) at (6.15,-0.9)
-  {Gazebo Harmonic: платформа, лідар і RGB-D-камера з моделями шуму, люди й меблі; mock\_doa\_node – модель пеленга й голосу користувача; істинні пози публікуються окремо й використовуються лише для оцінювання};
+  {Gazebo Harmonic: платформа, лідар і RGB-D-камера з моделями шуму, люди й меблі; mock\_doa\_node – модель пеленга й голосу користувача; істинні пози публікуються окремо: з них моделюється пеленг і очищується скан для карти, у рішеннях S* їх немає};
 % speech chain
 \draw[dflow] ([xshift=-3mm]asr.north) -- node[t, left] {аудіо} ([xshift=-3mm]rep.south);
 \draw[dflow] ([xshift=3mm]rep.south) -- node[t, right] {текст} ([xshift=3mm]asr.north);
@@ -25,24 +25,25 @@
 \draw[dflow] ([xshift=3mm]oai.south) -- node[t, right] {кадр} ([xshift=3mm]ir.north);
 \draw[flow] (asr) -- (ir);
 \draw[flow] (ir) -- (locm);
-\draw[flow] (ir.south) -- ++(0,-0.6) -| node[t, pos=0.2, above] {команди й керування} ([xshift=-8mm]mgr.north);
-\draw[flow] ([xshift=3mm]locm.south) -- node[t, right] {поза місця} ([xshift=3mm]mgr.north);
+\draw[flow] (ir.south) -- ++(0,-0.6) -| node[t, pos=0.32, above] {команди й керування} ([xshift=-8mm]mgr.north);
+\draw[flow] ([xshift=3mm]locm.south) -- node[t, right, pos=0.2] {поза місця} ([xshift=3mm]mgr.north);
 % perception and task
 \draw[flow] (doa) -- (gr);
 \draw[flow] (gr) -- (mgr);
 \draw[flow] (obj) -- (mgr);
-\draw[flow] ([xshift=-1.5mm]mgr.north east) -- ++(0,0.75) -| node[t, pos=0.25, above] {стан і події} ([xshift=-8mm]fb.south);
+\draw[flow] ([xshift=-1.5mm]mgr.north east) -- ++(0,0.75) -| node[t, pos=0.25, below, xshift=4mm] {стан і події} ([xshift=-8mm]fb.south);
 \draw[flow] ([xshift=-3mm]fb.north) -- node[t, left] {WebSocket} ([xshift=-3mm]br.south);
 \draw[flow] ([xshift=3mm]br.south) -- node[t, right, text width=14mm, align=left] {відтворено} ([xshift=3mm]fb.north);
 % execution
-\draw[flow] (mgr) -- node[t, right, pos=0.28] {NavigateToPose} (nav);
+\draw[flow] (mgr) -- node[t, left, pos=0.3] {NavigateToPose} (nav);
 \draw[flow] (nav) -- (gate);
+\draw[flow] ([xshift=10mm]mgr.south) -- ++(0,-0.55) -| node[t, pos=0.25, above] {оренда руху} ([xshift=6mm]gate.north);
 \draw[dflow] (2.35,6.75) -- (2.12,6.75) -- (2.12,2.62) -- node[t, pos=0.32, above] {аварійна зупинка} (11.5,2.62) -- ([xshift=-5mm]gate.north);
 \draw[flow] (gate.south) -- node[t, right] {/cmd\_vel} (gate.south |- sim.north);
 \draw[flow] (nav.south |- sim.north) -- node[t, right] {скани, одометрія, TF} (nav.south);
 \draw[flow] (doa.south |- sim.north) -- node[t, right] {кадри пеленга} (doa.south);
 \draw[flow] (gr.south |- sim.north) -- node[t, right] {скани} (gr.south);
-\draw[flow] (14.1,0 |- sim.north) -- (14.1,4.4) -- node[t, above] {RGB-D} (obj.east);
+\draw[flow] (14.1,0 |- sim.north) -- node[t, sloped, below, pos=0.5] {RGB-D} (14.1,4.4) -- (obj.east);
 \draw[dflow] (-1.95,0 |- sim.north) -- node[t, sloped, above, pos=0.5] {аудіо або текст фрази} (-1.95,7.2) -- (asr.west);
 \end{tikzpicture}
 \end{document}

@@ -1,0 +1,58 @@
+% Slide variant of latex/preamble.tex: the SAME figure sources (latex/*.tex) are compiled against this file
+% (build_slides.py puts this directory first in TEXINPUTS), so the charts on the slides carry the numbers of
+% the explanatory note. Differences: a sans font and colour instead of the grey hatches made for print.
+\documentclass[border=2pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic, BoldFont=*-SemiBold,
+  BoldItalicFont=*-SemiBoldItalic, Numbers={Lining}]
+\usepackage{polyglossia}
+\setdefaultlanguage{ukrainian}
+\setotherlanguage{english}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmathfont{FiraMath-Regular.otf}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric,shapes.misc,patterns,patterns.meta,backgrounds,
+  decorations.pathreplacing,matrix}
+\usepgfplotslibrary{groupplots}
+\input{palette}
+
+% The charts of the note are about 150 mm wide and go onto a slide at about 0.72 of that: 12.5 pt reads as 9 pt.
+\newcommand{\figfont}{\fontsize{12.5}{15}\selectfont}
+\newcommand{\smallfont}{\fontsize{11}{13}\selectfont}
+
+\pgfplotsset{
+  /pgf/number format/.cd, use comma, 1000 sep={},
+  /pgfplots/.cd,
+  every axis/.append style={font=\figfont, line width=0.5pt, tick style={line width=0.4pt, ink!60},
+    axis line style={line width=0.5pt, ink!60}, label style={text=ink}, tick label style={text=ink},
+    title style={text=ink}, axis background/.style={fill=none},
+    ymajorgrids=false, xmajorgrids=false},
+  every axis legend/.append style={draw=none, fill=none, font=\figfont, text=ink, legend cell align=left,
+    /tikz/every even column/.append style={column sep=10pt}},
+  every node near coord/.append style={font=\smallfont, text=ink},
+  sB0/.style={area legend, fill=cB0, draw=cB0!70!black},
+  sV1/.style={area legend, fill=cV1, draw=cV1!70!black},
+  sS/.style={area legend, fill=cS, draw=cS!80!black},
+  sRaw/.style={area legend, fill=cRaw, draw=cRaw!70!black},
+  sOracle/.style={area legend, fill=cOracle, draw=ink!55},
+}
+
+\tikzset{
+  >={Stealth[length=2.6mm,width=1.8mm]},
+  every picture/.append style={font=\figfont, text=ink},
+  nohyph/.style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\lefthyphenmin=62\righthyphenmin=62}},
+  blk/.style={draw=ink!70, line width=0.6pt, align=center, minimum height=11mm, inner sep=2.2mm, fill=white, nohyph},
+  blkg/.style={blk, fill=cS!12},
+  blkd/.style={blk, fill=cS!28},
+  ext/.style={blk, dashed},
+  grp/.style={draw=ink!60, line width=0.5pt, dashed, rounded corners=1.5mm, inner sep=3mm},
+  lbl/.style={font=\smallfont, align=center, nohyph},
+  flow/.style={->, line width=0.6pt, draw=ink!80},
+  dflow/.style={->, line width=0.6pt, dashed, draw=ink!80},
+  state/.style={draw=ink!70, line width=0.6pt, rounded corners=2.5mm, align=center, minimum height=10mm, minimum width=27mm,
+    inner sep=1.8mm, fill=white, nohyph},
+}

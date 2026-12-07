@@ -11,7 +11,7 @@
 \node[state, fill=gray!30] (fail) at (13.9,-3.3) {Не виконано};
 \node[state] (stop) at (4.4,-6.4) {Зупинка};
 \node[state, fill=gray!30] (can) at (9.3,-6.4) {Скасовано};
-\node[state, fill=gray!30] (flt) at (4.4,-8.8) {Аварія};
+\node[state, fill=gray!12] (flt) at (4.4,-8.8) {Аварія:\\рух заблоковано};
 \draw[flow] (idle) -- node[lbl, above] {команда} (loc);
 \draw[flow] (loc) -- node[lbl, above] {ціль} (nav);
 \draw[flow] (nav) -- node[lbl, above] {зупинку й позу} node[lbl, below] {підтверджено} (arr);

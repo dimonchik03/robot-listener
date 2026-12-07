@@ -131,12 +131,21 @@ class TaskMonitor:
             self.progress_at = self.sim_clock()
             self.progress_warned = False
 
+    @staticmethod
+    def request(payload):
+        """What a command asks for: 'come here' or a named target."""
+        return getattr(payload, 'kind', 'come_here'), getattr(payload, 'target', '')
+
     def begin_intent(self, payload):
         if self.busy:
             if self.state not in {'STOPPING', 'FAULTED'}:
                 self.stop('new_command_while_moving', 'WAITING_USER')
             return False
-        if self.state in TERMINAL:
+        if self.state in TERMINAL or (self.state == 'WAITING_USER'
+                                      and self.request(payload) != self.request(self.payload)):
+            # A repeated phrase continues the task it answers; a different
+            # request given while the robot waits is a new task with its own
+            # budgets, not one more phrase of the old one.
             self.task_id = uuid.uuid4().hex
             self.attempt_id = 0
             self.active_elapsed = 0.0
@@ -144,6 +153,7 @@ class TaskMonitor:
             self.user_wait_elapsed = 0.0
             self.utterances = 0
             self.staged_hops = 0
+            self.awaiting_phrase = False
         elif self.state not in {'LOCATING', 'WAITING_USER'}:
             return False
         self.search_legs = 0

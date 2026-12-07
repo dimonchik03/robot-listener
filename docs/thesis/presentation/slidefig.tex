@@ -1,0 +1,11 @@
+% Figures drawn for the slides only (figs/*.tex) are included 1:1, so their fonts are the slide's own sizes.
+\renewcommand{\figfont}{\fontsize{9}{11}\selectfont}
+\renewcommand{\smallfont}{\fontsize{8}{9.5}\selectfont}
+\newcommand{\tinyfont}{\fontsize{7}{8}\selectfont}
+\tikzset{
+  wall/.style={fill=ink!60, draw=none},
+  obstacle/.style={fill=ink!25, draw=none},
+  furniture/.style={fill=paper, draw=ink!35, line width=0.4pt},
+  furnlabel/.style={font=\tinyfont, text=mute},
+  room/.style={font=\smallfont, text=mute},
+}

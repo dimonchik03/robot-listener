@@ -12,6 +12,9 @@ maps/
 # API keys
 .env
 
+# local only: department documents, review reports, the package sent to the department
+output/
+
 __pycache__/
 *.pyc
 .DS_Store
