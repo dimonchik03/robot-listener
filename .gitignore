@@ -18,3 +18,11 @@ output/
 __pycache__/
 *.pyc
 .DS_Store
+
+# practice diary: a personal document with signatures, kept on disk only
+docs/ІК-52мп_ВащенкоДВ.docx
+docs/ІК-52мп_ВащенкоДВ.pdf
+docs/ІК-52мп_ВащенкоДВ1.docx
+docs/ІК-52мп_ВащенкоДВalmost.docx
+docs/ІК-52мп_ВащенкоДВbefore.docx
+docs/ІК-52мп_ВащенкоДВlates.docx
